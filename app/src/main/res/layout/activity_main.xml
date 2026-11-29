@@ -39,12 +39,18 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content">
         <Button android:id="@+id/tabLive" android:text="@string/tab_live"
+            android:background="@android:color/transparent"
+            android:stateListAnimator="@null" android:elevation="0dp"
             android:layout_weight="1" android:layout_width="0dp" android:layout_height="wrap_content"
             android:textSize="13sp" android:minHeight="@dimen/touch_target" />
         <Button android:id="@+id/tabHistory" android:text="@string/tab_history"
+            android:background="@android:color/transparent"
+            android:stateListAnimator="@null" android:elevation="0dp"
             android:layout_weight="1" android:layout_width="0dp" android:layout_height="wrap_content"
             android:textSize="13sp" android:minHeight="@dimen/touch_target" />
         <Button android:id="@+id/tabStats" android:text="@string/tab_stats"
+            android:background="@android:color/transparent"
+            android:stateListAnimator="@null" android:elevation="0dp"
             android:layout_weight="1" android:layout_width="0dp" android:layout_height="wrap_content"
             android:textSize="13sp" android:minHeight="@dimen/touch_target" />
     </LinearLayout>

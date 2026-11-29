@@ -115,13 +115,10 @@ public class MainActivity extends Activity {
         historyView = getLayoutInflater().inflate(R.layout.fragment_history, null);
         statsView = getLayoutInflater().inflate(R.layout.fragment_stats, null);
         tabContainer = findViewById(R.id.tabContainer);
-        tabContainer.addView(liveView);
 
         Button tabLive = findViewById(R.id.tabLive);
         Button tabHistory = findViewById(R.id.tabHistory);
         Button tabStats = findViewById(R.id.tabStats);
-        tabLive.setBackgroundColor(getColorCompat(R.color.brand_primary));
-        tabLive.setTextColor(getColorCompat(R.color.surface));
         tabLive.setOnClickListener(v -> selectTab(0));
         tabHistory.setOnClickListener(v -> selectTab(1));
         tabStats.setOnClickListener(v -> selectTab(2));
@@ -160,6 +157,9 @@ public class MainActivity extends Activity {
                 toast("当前没有正在进行的骑行");
             }
         });
+
+        // 统一走 showTab 完成首屏样式与视图挂载：避免激活项蓝底、其余项系统灰框的首帧不一致。
+        showTab(currentTab, liveView);
 
         if (hasPerms()) startService();
         else requestPerms();
@@ -394,8 +394,14 @@ public class MainActivity extends Activity {
         Button[] tabs = {findViewById(R.id.tabLive), findViewById(R.id.tabHistory), findViewById(R.id.tabStats)};
         for (int i = 0; i < tabs.length; i++) {
             boolean active = i == index;
-            tabs[i].setBackgroundColor(getColorCompat(active ? R.color.brand_primary : R.color.surface));
-            tabs[i].setTextColor(getColorCompat(active ? R.color.surface : R.color.text_primary));
+            tabs[i].setElevation(0f); // 去掉平台 Button 的默认投影，避免圆角底外出现方形阴影
+            if (active) {
+                tabs[i].setBackgroundResource(R.drawable.bg_tab_active);
+                tabs[i].setTextColor(getColorCompat(R.color.surface));
+            } else {
+                tabs[i].setBackgroundColor(getColorCompat(R.color.surface));
+                tabs[i].setTextColor(getColorCompat(R.color.text_primary));
+            }
         }
         tabContainer.removeAllViews();
         tabContainer.addView(view);
