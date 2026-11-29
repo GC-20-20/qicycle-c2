@@ -14,6 +14,10 @@
 | `src/verify_frames.py` | 生成/校验命令帧的 Python 脚本（无需手机）。 |
 | `tmp/` | 一次性分析产物，任务结束时清理。 |
 
+## 当前版本：v1.0-beta（测试版）
+
+功能仍在测试与稳定中，稳定后才推出正式版。本次功能点与验证记录见 [docs/CHANGELOG.md](docs/CHANGELOG.md)。
+
 ## 当前状态：已完成
 
 - [x] 静态分析锁定 GATT UUID（C2/EC2 通知：`aa210001-…` / `aa210004-…`）。

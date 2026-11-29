@@ -76,7 +76,7 @@
 
     <TextView
         android:id="@+id/tvGps"
-        android:text="GPS：等待定位"
+        android:text="GPS：等待定位…"
         android:textSize="12sp"
         android:textColor="@color/text_secondary"
         android:layout_marginTop="@dimen/spacing_sm"
@@ -103,13 +103,6 @@
 
     <Button android:id="@+id/btnFinish"
         android:text="结束并保存"
-        android:textSize="12sp"
-        android:minHeight="@dimen/touch_target"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content" />
-
-    <Button android:id="@+id/btnExport"
-        android:text="导出本次骑行 CSV"
         android:textSize="12sp"
         android:minHeight="@dimen/touch_target"
         android:layout_width="match_parent"

@@ -52,10 +52,15 @@ public class RideRecorderService extends Service {
     public static final String EXTRA_BATTERY = "battery";
     public static final String EXTRA_SPEED = "speed";
     public static final String EXTRA_TRIP = "trip";
-    public static final String EXTRA_TIME = "time";
+    public static final String EXTRA_TIME = "time"; // 移动时长
+    public static final String EXTRA_ELAPSED = "elapsed"; // 记录时长（墙上时间，含暂停）
     public static final String EXTRA_PULSE = "pulse";
     public static final String EXTRA_AVG = "avg";
-    public static final String EXTRA_GPS_FIX = "gps_fix";
+    public static final String EXTRA_GPS_LAT = "gps_lat";
+    public static final String EXTRA_GPS_LNG = "gps_lng";
+    public static final String EXTRA_GPS_READY = "gps_ready";
+    public static final String EXTRA_GPS_ACCURACY = "gps_accuracy";
+    public static final String EXTRA_GPS_AGE = "gps_age_ms";
     public static final String EXTRA_LOG = "log";
     public static final String EXTRA_STATE = "state";
     public static final String EXTRA_STATUS = "status";
@@ -87,9 +92,11 @@ public class RideRecorderService extends Service {
     private String lastSource = "NONE";
     private String sourceBits = "";
 
-    private Double lastLat, lastLng;
+    private Double lastLat, lastLng; // 显示用：任意定位
     private Float lastAccuracy;
     private long lastGpsFixMs;
+    private Double lastTrackLat, lastTrackLng; // 轨迹用：严格过滤后的定位
+    private long lastTrackFixMs;
     private double gpsSpeedKmh;
     private int lastBattery = -1, lastPulse = -1;
     private double gpsEma = -1;
@@ -103,7 +110,16 @@ public class RideRecorderService extends Service {
         createChannel();
         startForeground(NOTIF_ID, buildNotification("待机 · 未开始记录"));
         recoverActiveRide();
+        startGps(); // 服务启动即开始定位，不必等到开始记录
         startBle();
+        main.postDelayed(new Runnable() {
+            @Override public void run() {
+                if ((state == RecordingState.RECORDING || state == RecordingState.PAUSED) && deviceConnected) {
+                    emitTelemetry();
+                }
+                main.postDelayed(this, 1000);
+            }
+        }, 1000);
     }
 
     @Override
@@ -314,16 +330,35 @@ public class RideRecorderService extends Service {
     };
 
     private void onGps(Location loc) {
+        long now = System.currentTimeMillis();
         float accuracy = loc.getAccuracy();
         double raw = loc.hasSpeed() ? loc.getSpeed() * 3.6 : 0;
+        double lat = loc.getLatitude(), lng = loc.getLongitude();
+
+        // 显示用：任何定位都记录，不做精度门槛，让用户看到“位置数据正常”。
+        lastLat = lat;
+        lastLng = lng;
+        lastAccuracy = accuracy;
+        lastGpsFixMs = now;
+
+        // 轨迹用：严格过滤，低精度/静止抖动/异常速度的点不进入轨迹采样。
+        boolean trackOk = true;
+        if (lastTrackLat != null && lastTrackLng != null && lastTrackFixMs > 0) {
+            float movedM = (float) RideMath.haversineMeters(lastTrackLat, lastTrackLng, lat, lng);
+            double implied = movedM * 3.6 / Math.max(1000, now - lastTrackFixMs);
+            trackOk = com.example.c2monitor.domain.GpsStatus.trackAcceptable(accuracy, movedM, implied);
+        } else {
+            trackOk = accuracy <= 25f;
+        }
+        if (trackOk) {
+            lastTrackLat = lat;
+            lastTrackLng = lng;
+            lastTrackFixMs = now;
+        }
+
         if (gpsEma < 0) gpsEma = raw; else gpsEma = RideMath.ema(gpsEma, raw, 0.3);
         gpsSpeedKmh = gpsEma;
-        lastLat = loc.getLatitude();
-        lastLng = loc.getLongitude();
-        lastAccuracy = accuracy;
-        lastGpsFixMs = System.currentTimeMillis();
 
-        long now = System.currentTimeMillis();
         boolean bleFresh = lastFrameTime > 0 && now - lastFrameTime <= 5000;
         if (bleFresh) { lastSource = "BLE"; lastSpeed = (lastSpeed > 0 ? lastSpeed : gpsSpeedKmh); }
         else { lastSource = "GPS"; lastSpeed = gpsSpeedKmh; }
@@ -362,8 +397,10 @@ public class RideRecorderService extends Service {
 
             int bat = lastBattery >= 0 ? lastBattery : 0;
             int pul = lastPulse >= 0 ? lastPulse : 0;
+            boolean trackFresh = lastTrackFixMs > 0 && now - lastTrackFixMs <= 10000;
             repo.addSample(activeRideId, now, speed, source,
-                    lastLat, lastLng, lastAccuracy, (float) (gpsSpeedKmh / 3.6),
+                    trackFresh ? lastTrackLat : null, trackFresh ? lastTrackLng : null,
+                    trackFresh ? lastAccuracy : null, (float) (gpsSpeedKmh / 3.6),
                     bat, pul, moving);
 
             if (RideMath.shouldPause(speed, lowSpeedMs)) {
@@ -447,10 +484,17 @@ public class RideRecorderService extends Service {
         i.putExtra(EXTRA_SPEED, lastSpeed);
         i.putExtra(EXTRA_TRIP, tripKm);
         i.putExtra(EXTRA_TIME, state == RecordingState.RECORDING || state == RecordingState.PAUSED ? movingMs : 0);
+        boolean active = state == RecordingState.RECORDING || state == RecordingState.PAUSED;
+        i.putExtra(EXTRA_ELAPSED, active && rideStartTime > 0
+                ? Math.max(0, System.currentTimeMillis() - rideStartTime) : 0);
         i.putExtra(EXTRA_PULSE, lastPulse);
         i.putExtra(EXTRA_AVG, speedSamples > 0 ? speedSum / speedSamples : 0);
-        i.putExtra(EXTRA_GPS_FIX, lastGpsFixMs > 0 && System.currentTimeMillis() - lastGpsFixMs <= 10000
-                && lastAccuracy != null && lastAccuracy <= 25f);
+        boolean gpsReady = lastLat != null && lastLng != null && lastGpsFixMs > 0;
+        i.putExtra(EXTRA_GPS_READY, gpsReady);
+        i.putExtra(EXTRA_GPS_LAT, gpsReady ? lastLat : 0.0);
+        i.putExtra(EXTRA_GPS_LNG, gpsReady ? lastLng : 0.0);
+        i.putExtra(EXTRA_GPS_ACCURACY, gpsReady && lastAccuracy != null ? lastAccuracy : -1f);
+        i.putExtra(EXTRA_GPS_AGE, gpsReady ? System.currentTimeMillis() - lastGpsFixMs : -1L);
         sendBroadcast(i);
         updateNotification();
     }

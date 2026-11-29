@@ -1,59 +1,132 @@
 package com.example.c2monitor.ui;
 
 import android.app.Activity;
-import android.content.ClipData;
-import android.content.ClipboardManager;
-import android.content.Context;
-import android.content.Intent;
 import android.os.Bundle;
+import android.os.Handler;
+import android.widget.Button;
 import android.widget.TextView;
-import android.widget.Toast;
-
-import java.util.ArrayList;
-import java.util.List;
 
 import com.example.c2monitor.R;
 import com.example.c2monitor.data.RideRepository;
+import com.example.c2monitor.domain.TrackReplay;
 
+import java.util.ArrayList;
 import java.util.Date;
+import java.util.List;
 import java.util.Locale;
 
-/** 骑行总结：只展示保留口径（距离/双时间/双平均/最高速/曲线/轨迹示意）。 */
+/** 骑行总结：双折线图 + 带方向/回放的离线轨迹示意。 */
 public class RideSummaryActivity extends Activity {
     private RideRepository repo;
+    private final Handler replayHandler = new Handler();
+    private final Runnable replayTick = new Runnable() {
+        @Override public void run() {
+            if (!playing || track == null) return;
+            long elapsed = replayElapsedMs(System.currentTimeMillis());
+            float progress = (float) elapsed / TrackReplay.defaultDurationMs();
+            int idx = Math.min(track.frameCount() - 1,
+                    Math.max(0, Math.round(progress * (track.frameCount() - 1))));
+            track.setReplayIndex(idx);
+            TrackReplay.Frame f = track.frameAt(idx);
+            if (f != null) replayInfo.setText(String.format(Locale.US,
+                    "回放：速度 %.1f km/h ｜ 电量 %d%%", f.speedKmh, f.batteryPct));
+            if (progress >= 1f) { stopReplay(); return; }
+            replayHandler.postDelayed(this, 60);
+        }
+    };
+    private TrackSketchView track;
+    private TextView replayInfo;
+    private Button btnReplay, btnSpeed;
+    private boolean playing;
+    private long replayStartMs;      // 当前时间锚点
+    private long replayAnchorMs;     // 切换倍速时的播放时间锚点
+    private long replayAnchorElapsed; // 切换倍速时已播放的虚拟时长
+    private float replaySpeed = 1f;
+    private final float[] speeds = {1f, 4f, 16f};
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_ride_summary);
         repo = new RideRepository(this);
-        long id = getIntent().getLongExtra("ride_id", -1);
-        RideRepository.RideDetail d = repo.getRide(id);
+        final long id = getIntent().getLongExtra("ride_id", -1);
+        final RideRepository.RideDetail d = repo.getRide(id);
         if (d == null) { finish(); return; }
 
         ((TextView) findViewById(R.id.tvDate)).setText(new Date(d.startMs).toLocaleString());
         ((TextView) findViewById(R.id.tvDistance)).setText(RideViewData.formatDistance(d.distanceM));
         ((TextView) findViewById(R.id.tvMoving)).setText("移动时长\n" + RideViewData.formatDuration(d.movingMs));
-        ((TextView) findViewById(R.id.tvElapsed)).setText("经过时长\n" + RideViewData.formatDuration(d.elapsedMs));
+        ((TextView) findViewById(R.id.tvElapsed)).setText("记录时长\n" + RideViewData.formatDuration(d.elapsedMs));
         ((TextView) findViewById(R.id.tvAvgMoving)).setText(String.format(Locale.US, "移动均速\n%.1f km/h", d.avgMovingKmh));
         ((TextView) findViewById(R.id.tvAvgElapsed)).setText(String.format(Locale.US, "经过均速\n%.1f km/h", d.avgSpeedKmh));
         ((TextView) findViewById(R.id.tvMax)).setText(String.format(Locale.US, "最高速度：%.1f km/h  |  数据来源：%s", d.maxSpeedKmh, d.source));
 
+        List<RideRepository.ChartPoint> points = repo.getChartPoints(id);
+        List<Double> speed = new ArrayList<>(), battery = new ArrayList<>();
+        for (RideRepository.ChartPoint p : points) {
+            speed.add(p.speedKmh);
+            battery.add((double) p.batteryPct);
+        }
         ChartView chart = findViewById(R.id.chart);
-        chart.setValues(repo.getSpeeds(id));
-        TrackSketchView track = findViewById(R.id.track);
-        track.setTrack(repo.getTrack(id));
+        chart.setDual(speed, battery);
 
-        findViewById(R.id.btnExportGpx).setOnClickListener(v -> {
-            List<GpxWriter.Point> pts = new ArrayList<>();
-            for (RideRepository.GpxTrackPoint p : repo.getTrackWithTime(id))
-                pts.add(new GpxWriter.Point(p.lat, p.lng, p.tMs));
-            String gpx = GpxWriter.build("C2 ride " + new java.text.SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new java.util.Date(d.startMs)), pts);
-            ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
-            if (cm != null) {
-                cm.setPrimaryClip(ClipData.newPlainText("c2-gpx", gpx));
-                Toast.makeText(this, "GPX 已复制到剪贴板（" + pts.size() + " 点）", Toast.LENGTH_SHORT).show();
-            }
+        track = findViewById(R.id.track);
+        track.setTrack(points);
+        replayInfo = findViewById(R.id.tvReplayInfo);
+        btnReplay = findViewById(R.id.btnReplay);
+        btnSpeed = findViewById(R.id.btnReplaySpeed);
+        btnReplay.setOnClickListener(v -> {
+            if (playing) stopReplay();
+            else startReplay();
         });
+        btnSpeed.setOnClickListener(v -> {
+            int i = 0;
+            for (int k = 0; k < speeds.length; k++) if (speeds[k] == replaySpeed) i = k;
+            float next = speeds[(i + 1) % speeds.length];
+            if (playing) {
+                long now = System.currentTimeMillis();
+                replayAnchorElapsed = replayElapsedMs(now); // 先按旧倍速结算已播放进度
+                replayAnchorMs = now;
+                replayStartMs = now;
+            }
+            replaySpeed = next;
+            btnSpeed.setText(String.format(Locale.US, "倍速 %.0f×", replaySpeed));
+        });
+
+        findViewById(R.id.btnExportCsv).setOnClickListener(v -> RideExporter.exportCsv(this, repo, id));
+        findViewById(R.id.btnExportGpx).setOnClickListener(v ->
+                RideExporter.exportGpx(this, repo, id, d.startMs));
+    }
+
+    /** 当前已播放的虚拟时长；倍速改变时通过重设锚点保持连续。 */
+    long replayElapsedMs(long now) {
+        return replayAnchorElapsed + (long) ((now - replayAnchorMs) * replaySpeed);
+    }
+
+    private void startReplay() {
+        if (track == null || track.frameCount() < 2) {
+            replayInfo.setText("回放：无足够轨迹点");
+            return;
+        }
+        playing = true;
+        replayStartMs = System.currentTimeMillis();
+        replayAnchorMs = replayStartMs;
+        replayAnchorElapsed = 0;
+        btnReplay.setText("暂停回放");
+        replayHandler.removeCallbacks(replayTick);
+        replayHandler.post(replayTick);
+    }
+
+    private void stopReplay() {
+        playing = false;
+        replayHandler.removeCallbacks(replayTick);
+        btnReplay.setText("重新播放");
+        replayInfo.setText("回放：已结束");
+    }
+
+    @Override
+    protected void onDestroy() {
+        replayHandler.removeCallbacks(replayTick);
+        super.onDestroy();
     }
 }

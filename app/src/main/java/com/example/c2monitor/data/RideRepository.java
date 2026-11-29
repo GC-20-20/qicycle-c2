@@ -159,12 +159,39 @@ public class RideRepository {
     }
 
     public List<Double> getSpeeds(long id) {
-        SQLiteDatabase db = helper.getReadableDatabase();
-        Cursor c = db.query("ride_samples", new String[]{"speed_kmh"},
-                "ride_id=?", new String[]{String.valueOf(id)}, null, null, "t_ms ASC");
+        List<ChartPoint> pts = getChartPoints(id);
         List<Double> out = new ArrayList<>();
-        try { while (c.moveToNext()) out.add(c.getDouble(0)); } finally { c.close(); }
+        for (ChartPoint p : pts) out.add(p.speedKmh);
         return out;
+    }
+
+    /** 速度 + 电量 + 坐标 + 时间的逐样本序列，供双折线图和轨迹回放共用。 */
+    public List<ChartPoint> getChartPoints(long id) {
+        SQLiteDatabase db = helper.getReadableDatabase();
+        Cursor c = db.query("ride_samples",
+                new String[]{"t_ms", "speed_kmh", "battery_pct", "lat", "lng"},
+                "ride_id=?", new String[]{String.valueOf(id)}, null, null, "t_ms ASC");
+        List<ChartPoint> out = new ArrayList<>();
+        try {
+            while (c.moveToNext()) {
+                Double lat = c.isNull(3) ? null : c.getDouble(3);
+                Double lng = c.isNull(4) ? null : c.getDouble(4);
+                out.add(new ChartPoint(c.getLong(0), c.getDouble(1),
+                        c.isNull(2) ? -1 : c.getInt(2), lat, lng));
+            }
+        } finally { c.close(); }
+        return out;
+    }
+
+    public static final class ChartPoint {
+        public final long tMs;
+        public final double speedKmh;
+        public final int batteryPct;
+        public final Double lat, lng;
+        ChartPoint(long tMs, double speedKmh, int batteryPct, Double lat, Double lng) {
+            this.tMs = tMs; this.speedKmh = speedKmh; this.batteryPct = batteryPct;
+            this.lat = lat; this.lng = lng;
+        }
     }
 
     /** 调试接口：写入一段虚拟骑行并直接返回其 ID，不影响 app_state/active ride。 */

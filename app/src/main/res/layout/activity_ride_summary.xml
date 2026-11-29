@@ -40,7 +40,7 @@
         <TextView android:id="@+id/tvMax" android:textSize="14sp" android:textColor="@color/text_primary"
             android:layout_marginTop="@dimen/spacing_sm"
             android:layout_width="match_parent" android:layout_height="wrap_content" />
-        <TextView android:text="速度曲线" android:textSize="14sp" android:textStyle="bold"
+        <TextView android:text="速度与电量曲线" android:textSize="14sp" android:textStyle="bold"
             android:textColor="@color/text_primary" android:layout_marginTop="@dimen/spacing_lg"
             android:layout_width="wrap_content" android:layout_height="wrap_content" />
         <com.example.c2monitor.ui.ChartView android:id="@+id/chart"
@@ -52,8 +52,28 @@
         <com.example.c2monitor.ui.TrackSketchView android:id="@+id/track"
             android:background="@color/surface" android:layout_marginTop="@dimen/spacing_sm"
             android:layout_width="match_parent" android:layout_height="220dp" />
-        <Button android:id="@+id/btnExportGpx" android:text="导出 GPX"
+        <TextView android:id="@+id/tvReplayInfo" android:text="回放：未开始"
+            android:textSize="14sp" android:textColor="@color/text_primary"
+            android:layout_marginTop="@dimen/spacing_sm"
+            android:layout_width="match_parent" android:layout_height="wrap_content" />
+        <LinearLayout android:orientation="horizontal" android:layout_marginTop="@dimen/spacing_sm"
+            android:layout_width="match_parent" android:layout_height="wrap_content">
+            <Button android:id="@+id/btnReplay" android:text="播放轨迹"
+                android:textSize="13sp" android:minHeight="@dimen/touch_target"
+                android:layout_weight="2" android:layout_width="0dp" android:layout_height="wrap_content" />
+            <Button android:id="@+id/btnReplaySpeed" android:text="倍速 1×"
+                android:textSize="13sp" android:minHeight="@dimen/touch_target"
+                android:layout_weight="1" android:layout_width="0dp" android:layout_height="wrap_content" />
+        </LinearLayout>
+        <TextView android:text="导出记录（生成本机文件）"
+            android:textSize="14sp" android:textStyle="bold" android:textColor="@color/text_primary"
             android:layout_marginTop="@dimen/spacing_lg"
+            android:layout_width="wrap_content" android:layout_height="wrap_content" />
+        <Button android:id="@+id/btnExportCsv" android:text="导出 CSV 文件"
+            android:layout_marginTop="@dimen/spacing_sm"
+            android:layout_width="match_parent" android:layout_height="wrap_content" />
+        <Button android:id="@+id/btnExportGpx" android:text="导出 GPX 文件"
+            android:layout_marginTop="@dimen/spacing_sm"
             android:layout_width="match_parent" android:layout_height="wrap_content" />
     </LinearLayout>
 </ScrollView>

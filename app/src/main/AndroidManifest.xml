@@ -14,6 +14,15 @@
         android:label="C2 Monitor"
         android:theme="@style/Theme.C2Monitor"
         android:usesCleartextTraffic="false">
+        <provider
+            android:name=".ui.ExportFileProvider"
+            android:authorities="com.example.c2monitor.exportfiles"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
         <service
             android:name=".service.RideRecorderService"
             android:exported="false"

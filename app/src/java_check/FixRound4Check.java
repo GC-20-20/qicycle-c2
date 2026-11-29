@@ -1,0 +1,38 @@
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Paths;
+
+/** 第四轮反馈三项修复的源码门禁。 */
+public class FixRound4Check {
+    private static void check(boolean ok, String name) {
+        if (!ok) throw new AssertionError("FAIL: " + name);
+        System.out.println("PASS: " + name);
+    }
+    private static String src(String p) throws Exception {
+        return new String(Files.readAllBytes(Paths.get(p)), StandardCharsets.UTF_8);
+    }
+
+    public static void main(String[] args) throws Exception {
+        String main = src("app/src/main/java/com/example/c2monitor/MainActivity.java");
+        String summary = src("app/src/main/java/com/example/c2monitor/ui/RideSummaryActivity.java");
+        String svc = src("app/src/main/java/com/example/c2monitor/service/RideRecorderService.java");
+        String strings = src("app/src/main/res/values/strings.xml");
+        String track = src("app/src/main/java/com/example/c2monitor/ui/TrackSketchView.java");
+
+        // 1. 经过时长 -> 记录时长；实时页骑行时长 -> 记录时长。
+        check(summary.contains("记录时长\\n"), "summary elapsed label renamed to 记录时长");
+        check(!summary.contains("经过时长"), "summary has no 经过时长 label");
+        check(main.contains("记录时长\\n"), "live timer label renamed to 记录时长");
+        check(!main.contains("骑行时长"), "live page has no 骑行时长 label");
+        check(strings.contains("记录时长"), "string resources renamed");
+
+        // 2. GPS 采样质量：服务启动即定位，质量过滤 + 陈旧点不写入轨迹。
+        check(svc.contains("startGps(); // 服务启动即开始定位"), "GPS active before recording");
+        check(svc.contains("trackFresh ? lastTrackLat : null"), "only filtered/fresh GPS written to samples");
+        check(svc.contains("lastLat = lat;"), "all fixes kept for display regardless of accuracy");
+        check(track.contains("TrackReplay.frames") && svc.contains("GpsStatus.trackAcceptable"),
+                "track uses filtered replay frames");
+
+        System.out.println("ALL PASS");
+    }
+}

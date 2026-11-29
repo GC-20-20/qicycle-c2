@@ -3,8 +3,6 @@ package com.example.c2monitor;
 import android.Manifest;
 import android.app.Activity;
 import android.content.BroadcastReceiver;
-import android.content.ClipData;
-import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
@@ -12,7 +10,11 @@ import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
+import android.view.GestureDetector;
+import android.view.MotionEvent;
 import android.view.View;
+import android.view.animation.AlphaAnimation;
+import android.view.animation.Animation;
 import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.TextView;
@@ -21,7 +23,6 @@ import android.widget.LinearLayout;
 
 import com.example.c2monitor.data.RideRepository;
 import com.example.c2monitor.service.RideRecorderService;
-import com.example.c2monitor.ui.CsvWriter;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -38,13 +39,14 @@ public class MainActivity extends Activity {
     private boolean paused = false;
     private boolean deviceConnected = false;
     private long activeRideStartMs = 0;
+    private int currentTab = 0; // 0=Live 1=History 2=Stats
     private final Handler timer = new Handler();
+    private GestureDetector swipeDetector;
     private final Runnable timerTick = new Runnable() {
         @Override public void run() {
             if (recording && !paused && activeRideStartMs > 0) {
-                long elapsed = System.currentTimeMillis() - activeRideStartMs;
-                long mins = elapsed / 60000;
-                tvTime.setText(String.format(Locale.US, "骑行时长\n%02d:%02d", mins / 60, mins % 60));
+                tvTime.setText("记录时长\n" + com.example.c2monitor.ui.RideViewData.formatDuration(
+                        System.currentTimeMillis() - activeRideStartMs));
             }
             timer.postDelayed(this, 1000);
         }
@@ -79,19 +81,22 @@ public class MainActivity extends Activity {
                     int battery = intent.getIntExtra(RideRecorderService.EXTRA_BATTERY, -1);
                     double speed = intent.getDoubleExtra(RideRecorderService.EXTRA_SPEED, 0);
                     double trip = intent.getDoubleExtra(RideRecorderService.EXTRA_TRIP, 0);
-                    long timeMs = intent.getLongExtra(RideRecorderService.EXTRA_TIME, 0);
                     int pulse = intent.getIntExtra(RideRecorderService.EXTRA_PULSE, -1);
                     double avg = intent.getDoubleExtra(RideRecorderService.EXTRA_AVG, 0);
                     if (battery >= 0) tvBattery.setText("电量\n" + battery + "%");
                     tvSpeed.setText("速度\n" + String.format(Locale.US, "%.1f", speed) + " km/h");
                     tvTrip.setText("本次里程\n" + String.format(Locale.US, "%.2f", trip) + " km");
-                    long mins = timeMs / 60000;
-                    tvTime.setText(String.format(Locale.US, "骑行时长\n%02d:%02d", mins / 60, mins % 60));
-                    boolean gpsFix = intent.getBooleanExtra(RideRecorderService.EXTRA_GPS_FIX, false);
+                    long elapsedMs = intent.getLongExtra(RideRecorderService.EXTRA_ELAPSED, 0);
+                    tvTime.setText("记录时长\n" + com.example.c2monitor.ui.RideViewData.formatDuration(elapsedMs));
+                    boolean gpsReady = intent.getBooleanExtra(RideRecorderService.EXTRA_GPS_READY, false);
                     String gpsText;
-                    if (!recording) gpsText = "GPS：未开始记录";
-                    else if (gpsFix) gpsText = "GPS：已定位（可用于轨迹）";
-                    else gpsText = "GPS：等待定位（无轨迹）";
+                    if (gpsReady) {
+                        double lat = intent.getDoubleExtra(RideRecorderService.EXTRA_GPS_LAT, 0);
+                        double lng = intent.getDoubleExtra(RideRecorderService.EXTRA_GPS_LNG, 0);
+                        float acc = intent.getFloatExtra(RideRecorderService.EXTRA_GPS_ACCURACY, -1f);
+                        long age = intent.getLongExtra(RideRecorderService.EXTRA_GPS_AGE, -1L);
+                        gpsText = com.example.c2monitor.domain.GpsStatus.displayFresh(lat, lng, acc, age);
+                    } else gpsText = com.example.c2monitor.domain.GpsStatus.displayFresh(null, null, -1f, -1L);
                     tvGps.setText(gpsText);
                     tvExtra.setText("脉冲原始值：" + (pulse >= 0 ? pulse : "--")
                             + "  |  平均速度：" + String.format(Locale.US, "%.1f", avg) + " km/h");
@@ -117,9 +122,21 @@ public class MainActivity extends Activity {
         Button tabStats = findViewById(R.id.tabStats);
         tabLive.setBackgroundColor(getColorCompat(R.color.brand_primary));
         tabLive.setTextColor(getColorCompat(R.color.surface));
-        tabLive.setOnClickListener(v -> showTab(tabLive, liveView));
-        tabHistory.setOnClickListener(v -> { refreshHistory(); showTab(tabHistory, historyView); });
-        tabStats.setOnClickListener(v -> { refreshStats(); showTab(tabStats, statsView); });
+        tabLive.setOnClickListener(v -> selectTab(0));
+        tabHistory.setOnClickListener(v -> selectTab(1));
+        tabStats.setOnClickListener(v -> selectTab(2));
+
+        swipeDetector = new GestureDetector(this, new GestureDetector.SimpleOnGestureListener() {
+            @Override public boolean onFling(MotionEvent e1, MotionEvent e2, float vx, float vy) {
+                if (e1 == null || e2 == null) return false;
+                float dx = e2.getX() - e1.getX(), dy = e2.getY() - e1.getY();
+                if (Math.abs(dx) < 80 || Math.abs(dx) < Math.abs(dy) * 1.5f) return false;
+                if (dx < 0 && currentTab < 2) selectTab(currentTab + 1);   // 左滑：下一个
+                else if (dx > 0 && currentTab > 0) selectTab(currentTab - 1); // 右滑：上一个
+                else return false;
+                return true;
+            }
+        });
 
         tvStatus = liveView.findViewById(R.id.tvStatus);
         tvBattery = liveView.findViewById(R.id.tvBattery);
@@ -143,10 +160,15 @@ public class MainActivity extends Activity {
                 toast("当前没有正在进行的骑行");
             }
         });
-        liveView.findViewById(R.id.btnExport).setOnClickListener(v -> exportCurrentRideCsv());
 
         if (hasPerms()) startService();
         else requestPerms();
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent ev) {
+        if (swipeDetector != null) swipeDetector.onTouchEvent(ev);
+        return super.dispatchTouchEvent(ev);
     }
 
     @Override
@@ -183,9 +205,16 @@ public class MainActivity extends Activity {
     }
 
     private void updateRecordButton() {
-        if (!recording) btnRecord.setText(deviceConnected ? "开始记录" : "等待连接 C2…");
-        else if (paused) btnRecord.setText("继续记录");
-        else btnRecord.setText("暂停记录");
+        String text;
+        if (!recording) text = deviceConnected ? "开始记录" : "等待连接 C2…";
+        else if (paused) text = "继续记录";
+        else text = "暂停记录";
+        if (!text.equals(btnRecord.getText().toString())) {
+            btnRecord.setText(text);
+            Animation pulse = new AlphaAnimation(0.55f, 1f);
+            pulse.setDuration(220);
+            btnRecord.startAnimation(pulse);
+        }
     }
 
     private void refreshHistory() {
@@ -194,14 +223,18 @@ public class MainActivity extends Activity {
         list.removeAllViews();
         for (RideRepository.RideSummary r : rides) {
             final long id = r.id;
-            LinearLayout row = new LinearLayout(this);
-            row.setOrientation(LinearLayout.HORIZONTAL);
-            row.setGravity(android.view.Gravity.CENTER_VERTICAL);
-            row.setPadding(0, 0, 0, 0);
+            LinearLayout card = new LinearLayout(this);
+            card.setOrientation(LinearLayout.VERTICAL);
+            card.setBackgroundResource(R.drawable.bg_card);
+
+            LinearLayout top = new LinearLayout(this);
+            top.setOrientation(LinearLayout.HORIZONTAL);
+            top.setGravity(android.view.Gravity.CENTER_VERTICAL);
             Button b = new Button(this);
-            b.setText(String.format(Locale.US, "%s\n%.2f km · %d:%02d · %.1f km/h",
+            b.setText(String.format(Locale.US, "%s\n%.2f km · %s · %.1f km/h",
                     new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(new java.util.Date(r.startMs)),
-                    r.distanceM / 1000, (int) (r.elapsedMs / 60000), (int) (r.elapsedMs / 1000) % 60,
+                    r.distanceM / 1000,
+                    com.example.c2monitor.ui.RideViewData.formatDuration(r.elapsedMs),
                     r.avgMovingKmh));
             b.setTextSize(13);
             LinearLayout.LayoutParams bParams = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
@@ -212,6 +245,7 @@ public class MainActivity extends Activity {
                 i.putExtra("ride_id", id);
                 startActivity(i);
             });
+            top.addView(b);
             Button del = new Button(this);
             del.setText("删除");
             del.setTextSize(12);
@@ -220,16 +254,20 @@ public class MainActivity extends Activity {
             LinearLayout.LayoutParams dParams = new LinearLayout.LayoutParams(
                     (int) (72 * getResources().getDisplayMetrics().density),
                     LinearLayout.LayoutParams.WRAP_CONTENT);
-            dParams.setMargins(0, 0, 0, 0);
             del.setLayoutParams(dParams);
             del.setOnClickListener(v -> {
                 repo.deleteRide(id);
                 toast("已删除该骑行记录");
                 refreshHistory();
             });
-            row.addView(b);
-            row.addView(del);
-            list.addView(row);
+            top.addView(del);
+            card.addView(top);
+
+            LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            cardParams.setMargins(0, 0, 0, (int) (8 * getResources().getDisplayMetrics().density));
+            card.setLayoutParams(cardParams);
+            list.addView(card);
         }
         tvHistoryEmpty.setVisibility(rides.isEmpty() ? View.VISIBLE : View.GONE);
     }
@@ -276,16 +314,21 @@ public class MainActivity extends Activity {
         List<RideRepository.RideSummary> rides = repo.listRides();
         ((TextView) statsView.findViewById(R.id.tvStatsTotal)).setText(
                 String.format(Locale.US, "累计里程\n%.2f km", repo.totalDistanceM() / 1000));
-        ((TextView) statsView.findViewById(R.id.tvStatsRides)).setText("骑行次数：" + rides.size());
-        ((TextView) statsView.findViewById(R.id.tvStatsBest)).setText(String.format(Locale.US, "单次最长：%.2f km",
+        ((TextView) statsView.findViewById(R.id.tvStatsRides)).setText("骑行次数\n" + rides.size());
+        ((TextView) statsView.findViewById(R.id.tvStatsBest)).setText(String.format(Locale.US, "单次最长\n%.2f km",
                 repo.maxDistanceM() / 1000));
         tvStatsEmpty.setVisibility(rides.isEmpty() ? View.VISIBLE : View.GONE);
         com.example.c2monitor.ui.ChartView chart = statsView.findViewById(R.id.statsChart);
+        chart.setUnit("km");
         java.util.List<Double> values = new java.util.ArrayList<>();
         java.util.List<RideRepository.RideSummary> chronological = new java.util.ArrayList<>(rides);
         java.util.Collections.reverse(chronological); // 时间正序，柱状图从左到右
-        for (RideRepository.RideSummary r : chronological) values.add(r.distanceM / 1000);
-        chart.setBars(values);
+        java.util.List<String> labels = new java.util.ArrayList<>();
+        for (RideRepository.RideSummary r : chronological) {
+            values.add(r.distanceM / 1000);
+            labels.add(new java.text.SimpleDateFormat("MM-dd", Locale.US).format(new java.util.Date(r.startMs)));
+        }
+        chart.setHorizontalBars(values, labels);
     }
 
     private boolean hasPerms() {
@@ -338,33 +381,28 @@ public class MainActivity extends Activity {
         startService(i);
     }
 
-    private void showTab(Button active, View view) {
-        int inactive = getColorCompat(R.color.surface);
-        int ink = getColorCompat(R.color.text_primary);
+    private void selectTab(int index) {
+        if (index == currentTab && tabContainer.getChildCount() > 0) return;
+        if (index == 1) refreshHistory();
+        else if (index == 2) refreshStats();
+        currentTab = index;
+        View[] views = {liveView, historyView, statsView};
+        showTab(index, views[index]);
+    }
+
+    private void showTab(int index, View view) {
         Button[] tabs = {findViewById(R.id.tabLive), findViewById(R.id.tabHistory), findViewById(R.id.tabStats)};
-        for (Button b : tabs) { b.setBackgroundColor(inactive); b.setTextColor(ink); }
-        active.setBackgroundColor(getColorCompat(R.color.brand_primary));
-        active.setTextColor(getColorCompat(R.color.surface));
+        for (int i = 0; i < tabs.length; i++) {
+            boolean active = i == index;
+            tabs[i].setBackgroundColor(getColorCompat(active ? R.color.brand_primary : R.color.surface));
+            tabs[i].setTextColor(getColorCompat(active ? R.color.surface : R.color.text_primary));
+        }
         tabContainer.removeAllViews();
         tabContainer.addView(view);
+        Animation fade = new AlphaAnimation(0f, 1f);
+        fade.setDuration(180);
+        view.startAnimation(fade);
     }
 
     private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_SHORT).show(); }
-
-    private void exportCurrentRideCsv() {
-        long rideId = repo.getActiveRideId();
-        if (rideId <= 0) { toast("当前没有可导出的骑行记录"); return; }
-        List<RideRepository.CsvSample> samples = repo.getCsvSamples(rideId);
-        if (samples.isEmpty()) { toast("本次骑行还没有采样数据"); return; }
-        List<CsvWriter.Row> rows = new java.util.ArrayList<>();
-        for (RideRepository.CsvSample s : samples)
-            rows.add(new CsvWriter.Row(s.tMs, s.speedKmh, s.source, s.lat, s.lng,
-                    s.batteryPct, s.pulseRaw, s.moving));
-        String csv = CsvWriter.build(rows);
-        ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
-        if (cm != null) {
-            cm.setPrimaryClip(ClipData.newPlainText("c2-ride-csv", csv));
-            toast("本次骑行 CSV 已复制（" + rows.size() + " 行）");
-        }
-    }
 }

@@ -4,28 +4,46 @@
     android:layout_width="match_parent" android:layout_height="match_parent">
     <LinearLayout android:orientation="vertical" android:padding="@dimen/spacing_lg"
         android:layout_width="match_parent" android:layout_height="wrap_content">
-        <TextView android:text="统计"
-            android:textSize="20sp" android:textStyle="bold" android:textColor="@color/text_primary"
+        <TextView android:text="数据统计"
+            android:textSize="22sp" android:textStyle="bold" android:textColor="@color/text_primary"
             android:layout_width="wrap_content" android:layout_height="wrap_content" />
+        <TextView android:text="本机离线汇总 · 不含云端数据"
+            android:textSize="12sp" android:textColor="@color/text_secondary"
+            android:layout_marginTop="@dimen/spacing_xs"
+            android:layout_width="wrap_content" android:layout_height="wrap_content" />
+
         <TextView android:id="@+id/tvStatsTotal" android:text="累计里程\n0.00 km"
-            android:textSize="24sp" android:textStyle="bold" android:textColor="@color/brand_primary"
-            android:background="@color/card_battery" android:padding="@dimen/spacing_lg"
+            android:textSize="30sp" android:textStyle="bold" android:textColor="@color/brand_primary"
+            android:background="@drawable/bg_card" android:padding="@dimen/spacing_lg"
             android:gravity="center" android:layout_marginTop="@dimen/spacing_md"
             android:layout_width="match_parent" android:layout_height="wrap_content" />
-        <TextView android:id="@+id/tvStatsRides" android:text="骑行次数：0"
-            android:textSize="14sp" android:textColor="@color/text_primary"
-            android:layout_marginTop="@dimen/spacing_md"
-            android:layout_width="match_parent" android:layout_height="wrap_content" />
-        <TextView android:id="@+id/tvStatsBest" android:text="单次最长：--"
-            android:textSize="14sp" android:textColor="@color/text_primary"
-            android:layout_marginTop="@dimen/spacing_sm"
-            android:layout_width="match_parent" android:layout_height="wrap_content" />
+
+        <LinearLayout android:orientation="horizontal" android:layout_marginTop="@dimen/spacing_md"
+            android:layout_width="match_parent" android:layout_height="wrap_content">
+            <TextView android:id="@+id/tvStatsRides" android:text="骑行次数\n0"
+                android:textSize="18sp" android:textStyle="bold" android:textColor="@color/text_primary"
+                android:background="@drawable/bg_card" android:padding="@dimen/spacing_md"
+                android:gravity="center" android:layout_weight="1" android:layout_width="0dp"
+                android:layout_height="wrap_content" />
+            <View android:layout_width="@dimen/spacing_sm" android:layout_height="1dp" />
+            <TextView android:id="@+id/tvStatsBest" android:text="单次最长\n-- km"
+                android:textSize="18sp" android:textStyle="bold" android:textColor="@color/text_primary"
+                android:background="@drawable/bg_card" android:padding="@dimen/spacing_md"
+                android:gravity="center" android:layout_weight="1" android:layout_width="0dp"
+                android:layout_height="wrap_content" />
+        </LinearLayout>
+
+        <TextView android:text="每次骑行里程"
+            android:textSize="15sp" android:textStyle="bold" android:textColor="@color/text_primary"
+            android:layout_marginTop="@dimen/spacing_lg"
+            android:layout_width="wrap_content" android:layout_height="wrap_content" />
         <TextView android:id="@+id/tvStatsEmpty" android:text="累计数据将在有骑行记录后显示。"
             android:textSize="12sp" android:textColor="@color/text_secondary"
-            android:layout_marginTop="@dimen/spacing_md"
+            android:visibility="gone"
+            android:layout_marginTop="@dimen/spacing_sm"
             android:layout_width="match_parent" android:layout_height="wrap_content" />
         <com.example.c2monitor.ui.ChartView android:id="@+id/statsChart"
-            android:background="@color/surface" android:layout_marginTop="@dimen/spacing_md"
-            android:layout_width="match_parent" android:layout_height="160dp" />
+            android:background="@drawable/bg_card" android:layout_marginTop="@dimen/spacing_sm"
+            android:layout_width="match_parent" android:layout_height="280dp" />
     </LinearLayout>
 </ScrollView>

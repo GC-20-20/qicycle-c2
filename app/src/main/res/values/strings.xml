@@ -9,11 +9,11 @@
     <string name="battery_label">电量</string>
     <string name="speed_label">速度</string>
     <string name="trip_label">本次里程</string>
-    <string name="time_label">骑行时长</string>
+    <string name="time_label">记录时长</string>
     <string name="btn_record">开始记录</string>
     <string name="placeholder_battery">电量\n--</string>
     <string name="placeholder_speed">速度\n-- km/h</string>
     <string name="placeholder_trip">本次里程\n0.00 km</string>
-    <string name="placeholder_time">骑行时长\n00:00</string>
+    <string name="placeholder_time">记录时长\n00:00:00</string>
     <string name="extra_initial">脉冲原始值：--  |  平均速度：-- km/h</string>
 </resources>
