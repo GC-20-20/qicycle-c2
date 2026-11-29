@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:background="@color/surface_alt"
+    android:layout_width="match_parent" android:layout_height="match_parent">
+    <LinearLayout android:orientation="vertical" android:padding="@dimen/spacing_lg"
+        android:layout_width="match_parent" android:layout_height="wrap_content">
+        <TextView android:text="统计"
+            android:textSize="20sp" android:textStyle="bold" android:textColor="@color/text_primary"
+            android:layout_width="wrap_content" android:layout_height="wrap_content" />
+        <TextView android:id="@+id/tvStatsTotal" android:text="累计里程\n0.00 km"
+            android:textSize="24sp" android:textStyle="bold" android:textColor="@color/brand_primary"
+            android:background="@color/card_battery" android:padding="@dimen/spacing_lg"
+            android:gravity="center" android:layout_marginTop="@dimen/spacing_md"
+            android:layout_width="match_parent" android:layout_height="wrap_content" />
+        <TextView android:id="@+id/tvStatsRides" android:text="骑行次数：0"
+            android:textSize="14sp" android:textColor="@color/text_primary"
+            android:layout_marginTop="@dimen/spacing_md"
+            android:layout_width="match_parent" android:layout_height="wrap_content" />
+        <TextView android:id="@+id/tvStatsBest" android:text="单次最长：--"
+            android:textSize="14sp" android:textColor="@color/text_primary"
+            android:layout_marginTop="@dimen/spacing_sm"
+            android:layout_width="match_parent" android:layout_height="wrap_content" />
+        <TextView android:id="@+id/tvStatsEmpty" android:text="累计数据将在有骑行记录后显示。"
+            android:textSize="12sp" android:textColor="@color/text_secondary"
+            android:layout_marginTop="@dimen/spacing_md"
+            android:layout_width="match_parent" android:layout_height="wrap_content" />
+        <com.example.c2monitor.ui.ChartView android:id="@+id/statsChart"
+            android:background="@color/surface" android:layout_marginTop="@dimen/spacing_md"
+            android:layout_width="match_parent" android:layout_height="160dp" />
+    </LinearLayout>
+</ScrollView>

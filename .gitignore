@@ -1,0 +1,26 @@
+# Gradle
+.gradle/
+**/build/
+!src/**/build/
+local.properties
+
+# Android SDK / local toolchain
+sdk/
+tools/
+
+# Generated APKs and local logs
+out/
+log/
+
+# Python bytecode
+__pycache__/
+*.py[cod]
+
+# IDE / OS
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Superpowers execution workspace
+.superpowers/

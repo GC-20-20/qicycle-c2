@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:orientation="vertical"
+    android:paddingStart="@dimen/spacing_lg"
+    android:paddingEnd="@dimen/spacing_lg"
+    android:paddingTop="@dimen/spacing_md"
+    android:paddingBottom="@dimen/spacing_md"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <TextView
+        android:id="@+id/tvStatus"
+        android:text="状态：未连接"
+        android:textSize="14sp"
+        android:textColor="@color/text_secondary"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
+
+    <LinearLayout
+        android:orientation="horizontal"
+        android:layout_marginTop="@dimen/spacing_md"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content">
+        <TextView
+            android:id="@+id/tvBattery"
+            android:text="@string/placeholder_battery"
+            android:textSize="24sp"
+            android:textStyle="bold"
+            android:gravity="center"
+            android:background="@color/card_battery"
+            android:padding="@dimen/spacing_lg"
+            android:layout_weight="1"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content" />
+        <View android:layout_width="@dimen/spacing_sm" android:layout_height="1dp" />
+        <TextView
+            android:id="@+id/tvSpeed"
+            android:text="@string/placeholder_speed"
+            android:textSize="24sp"
+            android:textStyle="bold"
+            android:gravity="center"
+            android:background="@color/card_speed"
+            android:padding="@dimen/spacing_lg"
+            android:layout_weight="1"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:orientation="horizontal"
+        android:layout_marginTop="@dimen/spacing_sm"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content">
+        <TextView
+            android:id="@+id/tvTrip"
+            android:text="@string/placeholder_trip"
+            android:textSize="16sp"
+            android:gravity="center"
+            android:background="@color/card_trip"
+            android:padding="@dimen/spacing_md"
+            android:layout_weight="1"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content" />
+        <View android:layout_width="@dimen/spacing_sm" android:layout_height="1dp" />
+        <TextView
+            android:id="@+id/tvTime"
+            android:text="@string/placeholder_time"
+            android:textSize="16sp"
+            android:gravity="center"
+            android:background="@color/card_time"
+            android:padding="@dimen/spacing_md"
+            android:layout_weight="1"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/tvExtra"
+        android:text="@string/extra_initial"
+        android:textSize="12sp"
+        android:textColor="@color/text_secondary"
+        android:layout_marginTop="@dimen/spacing_sm"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
+
+    <Button android:id="@+id/btnRecord"
+        android:text="@string/btn_record"
+        android:layout_marginTop="@dimen/spacing_md"
+        android:backgroundTint="@color/brand_record"
+        android:textColor="@color/surface"
+        android:minHeight="@dimen/touch_target"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
+
+    <Button android:id="@+id/btnFinish"
+        android:text="结束并保存"
+        android:textSize="12sp"
+        android:minHeight="@dimen/touch_target"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
+
+    <Button android:id="@+id/btnExport"
+        android:text="导出本次骑行 CSV"
+        android:textSize="12sp"
+        android:minHeight="@dimen/touch_target"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
+
+</LinearLayout>

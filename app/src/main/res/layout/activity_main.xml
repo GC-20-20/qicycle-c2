@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:orientation="vertical"
+    android:background="@color/surface_alt"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <LinearLayout
+        android:orientation="vertical"
+        android:background="@color/surface"
+        android:paddingStart="@dimen/spacing_xl"
+        android:paddingEnd="@dimen/spacing_xl"
+        android:paddingTop="@dimen/spacing_lg"
+        android:paddingBottom="@dimen/spacing_md"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content">
+        <TextView
+            android:text="@string/title_main"
+            android:textSize="20sp"
+            android:textStyle="bold"
+            android:textColor="@color/text_primary"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content" />
+        <TextView
+            android:text="@string/subtitle_main"
+            android:textSize="12sp"
+            android:textColor="@color/text_secondary"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:orientation="horizontal"
+        android:background="@color/surface"
+        android:paddingStart="@dimen/spacing_lg"
+        android:paddingEnd="@dimen/spacing_lg"
+        android:paddingTop="@dimen/spacing_sm"
+        android:paddingBottom="@dimen/spacing_sm"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content">
+        <Button android:id="@+id/tabLive" android:text="@string/tab_live"
+            android:layout_weight="1" android:layout_width="0dp" android:layout_height="wrap_content"
+            android:textSize="13sp" android:minHeight="@dimen/touch_target" />
+        <Button android:id="@+id/tabHistory" android:text="@string/tab_history"
+            android:layout_weight="1" android:layout_width="0dp" android:layout_height="wrap_content"
+            android:textSize="13sp" android:minHeight="@dimen/touch_target" />
+        <Button android:id="@+id/tabStats" android:text="@string/tab_stats"
+            android:layout_weight="1" android:layout_width="0dp" android:layout_height="wrap_content"
+            android:textSize="13sp" android:minHeight="@dimen/touch_target" />
+    </LinearLayout>
+
+    <FrameLayout
+        android:id="@+id/tabContainer"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
+
+</LinearLayout>

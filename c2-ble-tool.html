@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>QiCYCLE C2 / EC2 BLE 离线工具</title>
+<style>
+  :root{color-scheme:light dark;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+  body{max-width:960px;margin:0 auto;padding:16px;line-height:1.5}
+  h1{font-size:1.4rem}h2{font-size:1.1rem;margin-top:1.6rem}
+  code,pre,.mono{font-family:ui-monospace,Consolas,monospace}
+  pre{background:#f2f2f2;color:#111;padding:10px;border-radius:6px;overflow:auto}
+  @media (prefers-color-scheme:dark){pre{background:#222;color:#eee}}
+  table{border-collapse:collapse;width:100%}th,td{border:1px solid #888;padding:6px;text-align:left}
+  input,select,button{font:inherit;padding:6px;margin:3px 0}
+  button{cursor:pointer} .ok{color:#087f5b}.warn{color:#b45309}.err{color:#c2410c}
+  .small{font-size:.85rem;color:#555}
+  .card{border:1px solid #888;border-radius:8px;padding:12px;margin:12px 0}
+</style>
+</head>
+<body>
+<h1>QiCYCLE C2 / EC2 BLE 离线工具</h1>
+<p class="small">本页面纯本地计算，不联网。只用于你自己合法拥有的海外版 C2 / EC2 车辆。</p>
+
+<h2>1. 只读查询命令（CRC16 + SLIP）</h2>
+<p>Apk 静态分析确认：C2/EC2 通过 <code>aa210001-2a75-43c8-9d6f-d757468c80e9</code> 服务的
+<code>aa210004-2a75-43c8-9d6f-d757468c80e9</code> 特征做通知。
+写入特征为 <code>aa210003-2a75-43c8-9d6f-d757468c80e9</code>（来自 BlueClient.writeByte / writeByteFile）。</p>
+<table>
+<thead><tr><th>命令</th><th>payload</th><th>on-wire (hex)</th><th>说明</th></tr></thead>
+<tbody id="cmdTable"></tbody>
+</table>
+<p class="warn">注：<code>00 24 00 01</code> 是候选的“读取状态/电量使能”命令，可能触发车辆开始上报，
+也可能被忽略或返回错误。它来自对同类命令结构的推断，<b>不是静态确认</b>，建议只在抓包阶段作为唯一试探命令使用，见 runbook。</p>
+
+<h2>2. 通知解码器</h2>
+<p>把 nRF Connect 里收到的通知原始字节粘贴进来（HEX，空格分隔），自动做 SLIP 解码、CRC 校验、字段提取。
+速度字段按 APK 中 <code>Utils.unsignedShortToInt</code> 的小端序及 <code>/10</code> 缩放解析；
+电量字段按一个字节直接读取。字段位置会随实车抓包校正。</p>
+<textarea id="hexInput" rows="3" placeholder="例如：00 24 12 34 ..." style="width:100%;box-sizing:border-box"></textarea>
+<button id="decodeBtn">解码</button>
+<pre id="decodeOut">等待输入…</pre>
+
+<h2>3. 手工编码（任意 payload）</h2>
+<input id="customHex" placeholder="00 22" value="00 22">
+<button id="encodeBtn">编码为 on-wire</button>
+<pre id="encodeOut"></pre>
+
+<script>
+// CRC-CCITT-FALSE: poly 0x1021, init 0xFFFF, no reflect, no xorout.
+// 与 APK 中 CRCUtil.crc16([B I) 的 nibble 折叠实现等价，已用标准向量 123456789 -> 0x29B1 校验。
+function crc16(bytes){
+  let crc=0xFFFF;
+  for(const b of bytes){
+    crc ^= (b<<8)&0xFFFF;
+    for(let i=0;i<8;i++) crc = ((crc<<1)&0xFFFF) ^ ((crc&0x8000)?0x1021:0);
+  }
+  return crc&0xFFFF;
+}
+function slipEncode(bytes){
+  const out=[];
+  for(const b of bytes){
+    if(b===0xC0) out.push(0xDB,0xDC);
+    else if(b===0xDB) out.push(0xDB,0xDD);
+    else out.push(b);
+  }
+  out.push(0xC0);
+  return out;
+}
+function slipDecode(bytes){
+  if(!bytes.length) return [];
+  const out=[]; let esc=false;
+  // 去掉尾部 0xC0 结束符后再反转义（APK 的 Slip.decode 会检查末字节）
+  const body = bytes[bytes.length-1]===0xC0 ? bytes.slice(0,-1) : bytes;
+  for(const b of body){
+    if(esc){ if(b===0xDC) out.push(0xC0); else if(b===0xDD) out.push(0xDB); else out.push(b); esc=false; }
+    else if(b===0xDB) esc=true;
+    else out.push(b);
+  }
+  return out;
+}
+function parseHex(s){
+  return (s.match(/[0-9a-fA-F]{2}/g)||[]).map(x=>parseInt(x,16));
+}
+function fmt(bytes){return bytes.map(b=>b.toString(16).padStart(2,'0')).join(' ')}
+function frame(payload){
+  const c=crc16(payload);
+  const raw=payload.concat([(c>>8)&0xFF,c&0xFF]);
+  return {raw, wire:slipEncode(raw)};
+}
+
+const KNOWN=[
+  {n:'AssemblyVersionQuery（只读版本/组件地址，开机自动发）', p:[0x00,0x22]},
+  {n:'ReceiveErrorLog（只读错误记录）', p:[0x00,0x8A,0x00,0x01]},
+  {n:'SynRunHistory（只读同步记录）', p:[0x00,0x83]},
+  {n:'SynRunHistory1', p:[0x00,0x84]},
+  {n:'SynchroTime request（只读对时请求）', p:[0x00,0x82]},
+  {n:'startTransport（只读传输启动）', p:[0x00,0x2E,0x00,0x01]},
+  {n:'候选状态请求 00 24 00 01（未确认，仅抓包试探）', p:[0x00,0x24,0x00,0x01], probe:true},
+];
+const tb=document.getElementById('cmdTable');
+for(const k of KNOWN){
+  const f=frame(k.p);
+  const tr=document.createElement('tr');
+  tr.innerHTML=`<td>${k.n}</td><td class="mono">${fmt(k.p)}</td><td class="mono">${fmt(f.wire)}</td><td>${k.probe?'<span class="warn">未确认</span>':'静态确认'}</td>`;
+  tb.appendChild(tr);
+}
+document.getElementById('encodeBtn').onclick=()=>{
+  const p=parseHex(document.getElementById('customHex').value);
+  const f=frame(p);
+  document.getElementById('encodeOut').textContent=`payload+CRC: ${fmt(f.raw)}\non-wire    : ${fmt(f.wire)}`;
+};
+
+function u16le(b,o){return b[o] | (b[o+1]<<8);}
+document.getElementById('decodeBtn').onclick=()=>{
+  const input=parseHex(document.getElementById('hexInput').value);
+  const out=document.getElementById('decodeOut');
+  if(!input.length){out.textContent='请输入 HEX 字节';return;}
+  const decoded=slipDecode(input);
+  if(decoded.length<4){out.textContent='解码后数据太短';return;}
+  const body=decoded.slice(0,-2), crcBytes=decoded.slice(-2);
+  const calc=crc16(body);
+  const valid=calc===((crcBytes[0]<<8)|crcBytes[1]);
+  let s=`原始: ${fmt(input)}\nSLIP解码: ${fmt(decoded)}\nCRC: ${valid?'OK':'FAIL'}(calc=${calc.toString(16)},got=${fmt(crcBytes)})\n`;
+  if(!valid){out.textContent=s+'CRC 不合法，已停止解析。';return;}
+  const h=fmt(body).replace(/ /g,'');
+  s+=`payload: ${fmt(body)}\n`;
+  const cmd=h.slice(4,8);
+  s+=`命令字节 [2:4]: ${cmd}\n`;
+  // 按 APK 中 SportmainFragment.handleData 的分支：[0:2]=0122 表示版本/组件表；[0:2]=0124 表示电量为 1 字节
+  if(cmd==='0122'||cmd==='1221'||cmd==='1220'){
+    s+='类型: 版本/组件表（0122）。里面包含各组件地址，App 会取电池组件地址发 00 24 <addr> 查询电量。\n';
+    // DFUResult.querySNVersion: 从 payload[4:] 起，每 42 hex 字符一条记录：address(4) type(2) sn(30) version(6)
+    const rest=h.slice(4);
+    let i=0;
+    while(i+42<=rest.length){
+      const addr=rest.slice(i,i+4), type=rest.slice(i+4,i+6), sn=rest.slice(i+6,i+36), ver=rest.slice(i+36,i+42);
+      s+=`  组件 address=${addr} type=${type} sn=${sn} version=${ver}\n`;
+      i+=42;
+    }
+    s+='下一步：把电池组件 address 填进“手工编码”如 00 24 '+ (rest.slice(0,4)||'b0 00').replace(/(..)/g,'$1 ').trim() +'，写入后观察新通知。\n';
+  } else if(cmd==='0124'){
+    const batt=body[4];
+    s+=`类型: 电量通知（0124）。电量原始字节 = ${batt} (0x${batt.toString(16)}) = ${batt}%\n`;
+  } else {
+    s+='未识别的命令字节，请把整行原始 HEX 保存下来供后续分析。\n';
+    if(body.length>=8) s+=`试探解析: u16le[4]=${u16le(body,4)}, u16le[6]=${u16le(body,6)}, u16le[8]=${body.length>9?u16le(body,8):'n/a'}\n`;
+  }
+  out.textContent=s;
+};
+</script>
+</body>
+</html>

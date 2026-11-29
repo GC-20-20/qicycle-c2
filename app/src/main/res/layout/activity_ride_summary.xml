@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:background="@color/surface_alt"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+    <LinearLayout
+        android:orientation="vertical"
+        android:padding="@dimen/spacing_lg"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content">
+        <TextView android:text="骑行总结"
+            android:textSize="22sp" android:textStyle="bold" android:textColor="@color/text_primary"
+            android:layout_width="wrap_content" android:layout_height="wrap_content" />
+        <TextView android:id="@+id/tvDate"
+            android:textSize="12sp" android:textColor="@color/text_secondary"
+            android:layout_marginTop="@dimen/spacing_xs"
+            android:layout_width="wrap_content" android:layout_height="wrap_content" />
+        <TextView android:id="@+id/tvDistance"
+            android:textSize="34sp" android:textStyle="bold" android:textColor="@color/brand_primary"
+            android:background="@color/card_battery" android:padding="@dimen/spacing_lg"
+            android:gravity="center"
+            android:layout_marginTop="@dimen/spacing_md"
+            android:layout_width="match_parent" android:layout_height="wrap_content" />
+        <LinearLayout android:orientation="horizontal" android:layout_marginTop="@dimen/spacing_md"
+            android:layout_width="match_parent" android:layout_height="wrap_content">
+            <TextView android:id="@+id/tvMoving" android:textSize="14sp" android:background="@color/card_speed"
+                android:padding="@dimen/spacing_md" android:layout_weight="1" android:layout_width="0dp" android:layout_height="wrap_content" />
+            <View android:layout_width="@dimen/spacing_sm" android:layout_height="1dp" />
+            <TextView android:id="@+id/tvElapsed" android:textSize="14sp" android:background="@color/card_time"
+                android:padding="@dimen/spacing_md" android:layout_weight="1" android:layout_width="0dp" android:layout_height="wrap_content" />
+        </LinearLayout>
+        <LinearLayout android:orientation="horizontal" android:layout_marginTop="@dimen/spacing_sm"
+            android:layout_width="match_parent" android:layout_height="wrap_content">
+            <TextView android:id="@+id/tvAvgMoving" android:textSize="14sp" android:background="@color/card_trip"
+                android:padding="@dimen/spacing_md" android:layout_weight="1" android:layout_width="0dp" android:layout_height="wrap_content" />
+            <View android:layout_width="@dimen/spacing_sm" android:layout_height="1dp" />
+            <TextView android:id="@+id/tvAvgElapsed" android:textSize="14sp" android:background="@color/card_trip"
+                android:padding="@dimen/spacing_md" android:layout_weight="1" android:layout_width="0dp" android:layout_height="wrap_content" />
+        </LinearLayout>
+        <TextView android:id="@+id/tvMax" android:textSize="14sp" android:textColor="@color/text_primary"
+            android:layout_marginTop="@dimen/spacing_sm"
+            android:layout_width="match_parent" android:layout_height="wrap_content" />
+        <TextView android:text="速度曲线" android:textSize="14sp" android:textStyle="bold"
+            android:textColor="@color/text_primary" android:layout_marginTop="@dimen/spacing_lg"
+            android:layout_width="wrap_content" android:layout_height="wrap_content" />
+        <com.example.c2monitor.ui.ChartView android:id="@+id/chart"
+            android:background="@color/surface" android:layout_marginTop="@dimen/spacing_sm"
+            android:layout_width="match_parent" android:layout_height="160dp" />
+        <TextView android:text="轨迹示意（离线，无地图瓦片）" android:textSize="14sp" android:textStyle="bold"
+            android:textColor="@color/text_primary" android:layout_marginTop="@dimen/spacing_lg"
+            android:layout_width="wrap_content" android:layout_height="wrap_content" />
+        <com.example.c2monitor.ui.TrackSketchView android:id="@+id/track"
+            android:background="@color/surface" android:layout_marginTop="@dimen/spacing_sm"
+            android:layout_width="match_parent" android:layout_height="220dp" />
+        <Button android:id="@+id/btnExportGpx" android:text="导出 GPX"
+            android:layout_marginTop="@dimen/spacing_lg"
+            android:layout_width="match_parent" android:layout_height="wrap_content" />
+    </LinearLayout>
+</ScrollView>
