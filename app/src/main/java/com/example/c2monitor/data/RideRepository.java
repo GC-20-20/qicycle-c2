@@ -199,15 +199,16 @@ public class RideRepository {
     }
 
     /**
-     * 从 ride_samples 重算：distanceKm, movingMs, lastTSpanMs, maxSpeed, speedSum, movingSampleCount。
-     * 用于进程被杀后的骑行恢复。
+     * 从 ride_samples 重算：distanceKm, movingMs, maxSpeed, speedSum, movingSampleCount。
+     * 仅用于进程被杀后的骑行恢复。经过时长（elapsed）不在此重算——它必须以 rides.start_ms
+     * 为唯一基准，样本时间跨度不能覆盖它，否则会丢掉恢复前的空档与暂停时间。
      */
     public double[] recomputeAggregates(long id) {
         SQLiteDatabase db = helper.getReadableDatabase();
         Cursor c = db.query("ride_samples", new String[]{"t_ms", "speed_kmh", "is_moving"},
                 "ride_id=?", new String[]{String.valueOf(id)}, null, null, "t_ms ASC");
         double distanceKm = 0, maxSpeed = 0, sum = 0;
-        long movingMs = 0, lastT = 0, spanMs = 0;
+        long movingMs = 0, lastT = 0;
         int movingCount = 0;
         try {
             while (c.moveToNext()) {
@@ -217,18 +218,16 @@ public class RideRepository {
                 if (lastT > 0) {
                     long dt = t - lastT;
                     if (dt > 0 && dt <= 5000) {
-                        spanMs += dt;
+                        if (moving) movingMs += dt;
                         distanceKm += com.example.c2monitor.domain.RideMath.distanceDeltaKm(v, dt);
                     }
                 }
                 lastT = t;
                 maxSpeed = Math.max(maxSpeed, v);
-                if (moving) { movingMs += 0; sum += v; movingCount++; }
+                if (moving) { sum += v; movingCount++; }
             }
-            // 样本时间跨度用于恢复时的 elapsed 基线
-            movingMs = spanMs;
         } finally { c.close(); }
-        return new double[]{distanceKm, spanMs, spanMs, maxSpeed, sum, movingCount};
+        return new double[]{distanceKm, movingMs, maxSpeed, sum, movingCount};
     }
 
     public List<CsvSample> getCsvSamples(long id) {

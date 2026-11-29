@@ -55,6 +55,7 @@ public class RideRecorderService extends Service {
     public static final String EXTRA_TIME = "time";
     public static final String EXTRA_PULSE = "pulse";
     public static final String EXTRA_AVG = "avg";
+    public static final String EXTRA_GPS_FIX = "gps_fix";
     public static final String EXTRA_LOG = "log";
     public static final String EXTRA_STATE = "state";
     public static final String EXTRA_STATUS = "status";
@@ -88,6 +89,7 @@ public class RideRecorderService extends Service {
 
     private Double lastLat, lastLng;
     private Float lastAccuracy;
+    private long lastGpsFixMs;
     private double gpsSpeedKmh;
     private int lastBattery = -1, lastPulse = -1;
     private double gpsEma = -1;
@@ -164,12 +166,14 @@ public class RideRecorderService extends Service {
             state = RecordingState.RECORDING;
             rideStartTime = repo.getRideStartMs(id);
             if (rideStartTime <= 0) rideStartTime = System.currentTimeMillis();
-            // 从已落库样本重算累计，避免进程被杀后丢失之前的里程/时长/最高速
+            // 从已落库样本重算累计，避免进程被杀后丢失之前的里程/最高速。
+            // 经过时长必须始终以持久化的 start_ms 为唯一基准：样本可能还没开始落库（恢复早于第一次
+            // 采样），样本时间跨度不能覆盖经过时长，否则会把空档和暂停时间误删。
             double[] agg = repo.recomputeAggregates(id);
-            tripKm = agg[0]; movingMs = (long) agg[1]; elapsedMs = (long) agg[2];
-            maxSpeed = agg[3]; speedSum = agg[4]; speedSamples = (int) agg[5];
+            tripKm = agg[0]; movingMs = (long) agg[1];
+            maxSpeed = agg[2]; speedSum = agg[3]; speedSamples = (int) agg[4];
             tickLastMs = System.currentTimeMillis();
-            if (rideStartTime > 0) elapsedMs = System.currentTimeMillis() - rideStartTime;
+            elapsedMs = rideStartTime > 0 ? Math.max(0, System.currentTimeMillis() - rideStartTime) : 0;
         }
     }
 
@@ -317,6 +321,7 @@ public class RideRecorderService extends Service {
         lastLat = loc.getLatitude();
         lastLng = loc.getLongitude();
         lastAccuracy = accuracy;
+        lastGpsFixMs = System.currentTimeMillis();
 
         long now = System.currentTimeMillis();
         boolean bleFresh = lastFrameTime > 0 && now - lastFrameTime <= 5000;
@@ -444,6 +449,8 @@ public class RideRecorderService extends Service {
         i.putExtra(EXTRA_TIME, state == RecordingState.RECORDING || state == RecordingState.PAUSED ? movingMs : 0);
         i.putExtra(EXTRA_PULSE, lastPulse);
         i.putExtra(EXTRA_AVG, speedSamples > 0 ? speedSum / speedSamples : 0);
+        i.putExtra(EXTRA_GPS_FIX, lastGpsFixMs > 0 && System.currentTimeMillis() - lastGpsFixMs <= 10000
+                && lastAccuracy != null && lastAccuracy <= 25f);
         sendBroadcast(i);
         updateNotification();
     }

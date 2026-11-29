@@ -31,7 +31,7 @@ import java.util.Locale;
 public class MainActivity extends Activity {
     private FrameLayout tabContainer;
     private View liveView, historyView, statsView;
-    private TextView tvStatus, tvBattery, tvSpeed, tvTrip, tvTime, tvExtra, tvHistoryEmpty, tvStatsEmpty;
+    private TextView tvStatus, tvBattery, tvSpeed, tvTrip, tvTime, tvExtra, tvGps, tvHistoryEmpty, tvStatsEmpty;
     private Button btnRecord;
     private RideRepository repo;
     private boolean recording = false;
@@ -87,6 +87,12 @@ public class MainActivity extends Activity {
                     tvTrip.setText("本次里程\n" + String.format(Locale.US, "%.2f", trip) + " km");
                     long mins = timeMs / 60000;
                     tvTime.setText(String.format(Locale.US, "骑行时长\n%02d:%02d", mins / 60, mins % 60));
+                    boolean gpsFix = intent.getBooleanExtra(RideRecorderService.EXTRA_GPS_FIX, false);
+                    String gpsText;
+                    if (!recording) gpsText = "GPS：未开始记录";
+                    else if (gpsFix) gpsText = "GPS：已定位（可用于轨迹）";
+                    else gpsText = "GPS：等待定位（无轨迹）";
+                    tvGps.setText(gpsText);
                     tvExtra.setText("脉冲原始值：" + (pulse >= 0 ? pulse : "--")
                             + "  |  平均速度：" + String.format(Locale.US, "%.1f", avg) + " km/h");
                     break;
@@ -121,6 +127,7 @@ public class MainActivity extends Activity {
         tvTrip = liveView.findViewById(R.id.tvTrip);
         tvTime = liveView.findViewById(R.id.tvTime);
         tvExtra = liveView.findViewById(R.id.tvExtra);
+        tvGps = liveView.findViewById(R.id.tvGps);
         historyView.findViewById(R.id.btnDemoRide).setOnClickListener(v -> generateDemoRide());
         tvHistoryEmpty = historyView.findViewById(R.id.tvHistoryEmpty);
         tvStatsEmpty = statsView.findViewById(R.id.tvStatsEmpty);
