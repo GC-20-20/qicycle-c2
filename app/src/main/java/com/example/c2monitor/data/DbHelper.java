@@ -20,6 +20,9 @@ public class DbHelper extends SQLiteOpenHelper {
 
     @Override
     public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
-        // v1 暂无迁移；未来版本在此按版本升级。
+        if (oldVersion < 2) {
+            db.execSQL("ALTER TABLE rides ADD COLUMN origin TEXT NOT NULL DEFAULT 'MANUAL'");
+            db.execSQL("ALTER TABLE rides ADD COLUMN pause_reason TEXT NOT NULL DEFAULT 'NONE'");
+        }
     }
 }

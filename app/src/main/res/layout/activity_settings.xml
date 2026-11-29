@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:background="@color/surface_alt"
+    android:layout_width="match_parent" android:layout_height="match_parent">
+    <LinearLayout android:orientation="vertical" android:padding="@dimen/spacing_lg"
+        android:layout_width="match_parent" android:layout_height="wrap_content">
+
+        <TextView android:text="设置" android:textSize="22sp" android:textStyle="bold"
+            android:textColor="@color/text_primary"
+            android:layout_width="wrap_content" android:layout_height="wrap_content" />
+
+        <TextView android:text="自动记录" android:textSize="15sp" android:textStyle="bold"
+            android:textColor="@color/text_primary" android:layout_marginTop="@dimen/spacing_lg"
+            android:layout_width="wrap_content" android:layout_height="wrap_content" />
+        <LinearLayout android:orientation="horizontal"
+            android:background="@drawable/bg_card" android:padding="@dimen/spacing_md"
+            android:layout_marginTop="@dimen/spacing_sm"
+            android:layout_width="match_parent" android:layout_height="wrap_content">
+            <TextView android:text="自动开始 / 结束骑行\n无需点击开始，系统按速度和距离自动记录"
+                android:textSize="14sp" android:textColor="@color/text_primary"
+                android:layout_weight="1" android:layout_width="0dp" android:layout_height="wrap_content" />
+            <Switch android:id="@+id/switchAutoRecord"
+                android:layout_gravity="center_vertical"
+                android:layout_width="wrap_content" android:layout_height="wrap_content" />
+        </LinearLayout>
+
+        <TextView android:text="判定口径（只读）" android:textSize="15sp" android:textStyle="bold"
+            android:textColor="@color/text_primary" android:layout_marginTop="@dimen/spacing_lg"
+            android:layout_width="wrap_content" android:layout_height="wrap_content" />
+        <TextView android:id="@+id/tvRuleStart"
+            android:textSize="13sp" android:textColor="@color/text_secondary"
+            android:layout_marginTop="@dimen/spacing_sm"
+            android:layout_width="match_parent" android:layout_height="wrap_content" />
+        <TextView android:id="@+id/tvRulePause"
+            android:textSize="13sp" android:textColor="@color/text_secondary"
+            android:layout_marginTop="@dimen/spacing_xs"
+            android:layout_width="match_parent" android:layout_height="wrap_content" />
+        <TextView android:id="@+id/tvRuleStop"
+            android:textSize="13sp" android:textColor="@color/text_secondary"
+            android:layout_marginTop="@dimen/spacing_xs"
+            android:layout_width="match_parent" android:layout_height="wrap_content" />
+        <TextView android:id="@+id/tvRuleAway"
+            android:textSize="13sp" android:textColor="@color/text_secondary"
+            android:layout_marginTop="@dimen/spacing_xs"
+            android:layout_width="match_parent" android:layout_height="wrap_content" />
+        <TextView android:id="@+id/tvRuleRecovery"
+            android:textSize="13sp" android:textColor="@color/text_secondary"
+            android:layout_marginTop="@dimen/spacing_xs"
+            android:layout_width="match_parent" android:layout_height="wrap_content" />
+
+        <TextView android:text="关于" android:textSize="15sp" android:textStyle="bold"
+            android:textColor="@color/text_primary" android:layout_marginTop="@dimen/spacing_lg"
+            android:layout_width="wrap_content" android:layout_height="wrap_content" />
+        <TextView android:text="版本 1.0-beta（测试版）\n纯离线运行，不登录云端，不写入车辆，不刷固件。"
+            android:textSize="13sp" android:textColor="@color/text_secondary"
+            android:layout_marginTop="@dimen/spacing_sm"
+            android:layout_width="match_parent" android:layout_height="wrap_content" />
+    </LinearLayout>
+</ScrollView>

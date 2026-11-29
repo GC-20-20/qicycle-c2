@@ -37,7 +37,8 @@ public class ElapsedRecoveryCheck {
                 StandardCharsets.UTF_8);
         check(!service.contains("elapsedMs = (long) agg[2]"),
                 "service recovery no longer reads elapsed from aggregate");
-        check(service.contains("elapsedMs = rideStartTime > 0 ? Math.max(0, System.currentTimeMillis() - rideStartTime) : 0"),
+        check(service.contains("saveFinishedRide(endMs, sourceBits)")
+                        && service.contains("rideStartTime > 0 ? Math.max(0, endMs - rideStartTime)"),
                 "service recovery derives elapsed from persisted start_ms");
         check(service.contains("tripKm = agg[0]; movingMs = (long) agg[1];"),
                 "recovery still restores distance and moving time");

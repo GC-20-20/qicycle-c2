@@ -16,9 +16,11 @@ public class RideRepository {
         helper = new DbHelper(context);
     }
 
-    public long startRide(long startMs) {
+    public long startRide(long startMs, String origin) {
         SQLiteDatabase db = helper.getWritableDatabase();
         ContentValues v = new ContentValues();
+        v.put("origin", "AUTO".equals(origin) ? "AUTO" : "MANUAL");
+        v.put("pause_reason", "NONE");
         v.put("start_ms", startMs);
         v.put("end_ms", 0);
         v.put("elapsed_ms", 0);
@@ -79,6 +81,21 @@ public class RideRepository {
     }
 
     public void clearActiveRide() { setState("active_ride_id", ""); }
+
+    public void setAutoRecordEnabled(boolean enabled) {
+        setState("auto_record_enabled", enabled ? "1" : "0");
+    }
+
+    public boolean isAutoRecordEnabled() {
+        return "1".equals(getState("auto_record_enabled"));
+    }
+
+    public void setPauseReason(long rideId, String reason) {
+        SQLiteDatabase db = helper.getWritableDatabase();
+        ContentValues v = new ContentValues();
+        v.put("pause_reason", reason == null ? "NONE" : reason);
+        db.update("rides", v, "id=?", new String[]{String.valueOf(rideId)});
+    }
 
     private void setState(String key, String value) {
         SQLiteDatabase db = helper.getWritableDatabase();
@@ -220,9 +237,48 @@ public class RideRepository {
         db.update("ride_samples", v, "ride_id=?", new String[]{String.valueOf(fromId)});
     }
 
+    public String getRideOrigin(long id) {
+        return getRideColumn(id, "origin");
+    }
+
+    public String getPauseReason(long id) {
+        return getRideColumn(id, "pause_reason");
+    }
+
+    private String getRideColumn(long id, String column) {
+        SQLiteDatabase db = helper.getReadableDatabase();
+        Cursor c = db.query("rides", new String[]{column}, "id=?",
+                new String[]{String.valueOf(id)}, null, null, null);
+        try { return c.moveToFirst() ? c.getString(0) : null; } finally { c.close(); }
+    }
+
     public long getRideStartMs(long id) {
         RideDetail d = getRide(id);
         return d == null ? 0 : d.startMs;
+    }
+
+    /** 采样来源位：B=BLE，G=GPS。用于进程恢复后推导 distance_source。 */
+    public String getSourceBits(long id) {
+        SQLiteDatabase db = helper.getReadableDatabase();
+        Cursor c = db.rawQuery("SELECT DISTINCT speed_source FROM ride_samples WHERE ride_id=?",
+                new String[]{String.valueOf(id)});
+        StringBuilder bits = new StringBuilder();
+        try {
+            while (c.moveToNext()) {
+                String s = c.getString(0);
+                if ("BLE".equals(s) && bits.indexOf("B") < 0) bits.append("B");
+                if ("GPS".equals(s) && bits.indexOf("G") < 0) bits.append("G");
+            }
+        } finally { c.close(); }
+        return bits.toString();
+    }
+
+    /** 最后样本时间；无样本返回 0。用于进程被杀后的自动结束判定。 */
+    public long getLastSampleMs(long id) {
+        SQLiteDatabase db = helper.getReadableDatabase();
+        Cursor c = db.rawQuery("SELECT t_ms FROM ride_samples WHERE ride_id=? ORDER BY t_ms DESC LIMIT 1",
+                new String[]{String.valueOf(id)});
+        try { return c.moveToFirst() ? c.getLong(0) : 0; } finally { c.close(); }
     }
 
     /**

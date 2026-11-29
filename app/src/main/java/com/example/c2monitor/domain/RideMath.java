@@ -2,6 +2,12 @@ package com.example.c2monitor.domain;
 
 /** 骑行数学口径：距离积分、GPS 质量、平滑、平均速度、自动暂停迟滞。 */
 public final class RideMath {
+    public static final double PAUSE_KMH = 0.5;
+    public static final long PAUSE_MS = 15_000L;
+    public static final double RESUME_KMH = 2.0;
+    public static final long RESUME_MS = 5_000L;
+    public static final float GPS_ACCURACY_MAX_M = 25f;
+
     private RideMath() {}
 
     public static double distanceDeltaKm(double speedKmh, long dtMs) {
@@ -11,7 +17,7 @@ public final class RideMath {
     }
 
     public static boolean gpsAcceptable(float accuracyM, float distanceM, double impliedSpeedKmh) {
-        return accuracyM <= 25f && distanceM >= 3f && impliedSpeedKmh <= 90.0;
+        return accuracyM <= GPS_ACCURACY_MAX_M && distanceM >= 3f && impliedSpeedKmh <= 90.0;
     }
 
     public static double ema(double prev, double raw, double alpha) {
@@ -43,10 +49,10 @@ public final class RideMath {
     }
 
     public static boolean shouldPause(double speedKmh, long lowSpeedMs) {
-        return speedKmh <= 0.5 && lowSpeedMs >= 15000;
+        return speedKmh <= PAUSE_KMH && lowSpeedMs >= PAUSE_MS;
     }
 
     public static boolean shouldResume(double speedKmh, long movingMs) {
-        return speedKmh > 2.0 && movingMs >= 5000;
+        return speedKmh > RESUME_KMH && movingMs >= RESUME_MS;
     }
 }

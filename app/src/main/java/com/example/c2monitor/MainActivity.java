@@ -88,6 +88,10 @@ public class MainActivity extends Activity {
                     tvTrip.setText("本次里程\n" + String.format(Locale.US, "%.2f", trip) + " km");
                     long elapsedMs = intent.getLongExtra(RideRecorderService.EXTRA_ELAPSED, 0);
                     tvTime.setText("记录时长\n" + com.example.c2monitor.ui.RideViewData.formatDuration(elapsedMs));
+                    // 前台恢复或自动开始后，用服务端时长校准本地计时起点。
+                    if (recording && elapsedMs > 0) {
+                        activeRideStartMs = System.currentTimeMillis() - elapsedMs;
+                    }
                     boolean gpsReady = intent.getBooleanExtra(RideRecorderService.EXTRA_GPS_READY, false);
                     String gpsText;
                     if (gpsReady) {
@@ -158,6 +162,9 @@ public class MainActivity extends Activity {
             }
         });
 
+        findViewById(R.id.btnSettings).setOnClickListener(v ->
+                startActivity(new Intent(this, com.example.c2monitor.ui.SettingsActivity.class)));
+
         // 统一走 showTab 完成首屏样式与视图挂载：避免激活项蓝底、其余项系统灰框的首帧不一致。
         showTab(currentTab, liveView);
 
@@ -174,8 +181,16 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        registerReceiver(telemetry, new IntentFilter(RideRecorderService.ACTION_TELEMETRY));
+        IntentFilter filter = new IntentFilter(RideRecorderService.ACTION_TELEMETRY);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(telemetry, filter, Context.RECEIVER_NOT_EXPORTED);
+        } else {
+            registerReceiver(telemetry, filter);
+        }
         timer.post(timerTick);
+        // 自动开始可能发生在本页不可见时，回来先向服务查询当前状态。
+        // 只有权限齐全才允许启动服务，避免 Android 14 上前台服务缺权限崩溃。
+        if (hasPerms()) startServiceAction(RideRecorderService.ACTION_QUERY_STATE);
     }
 
     @Override
@@ -206,7 +221,8 @@ public class MainActivity extends Activity {
 
     private void updateRecordButton() {
         String text;
-        if (!recording) text = deviceConnected ? "开始记录" : "等待连接 C2…";
+        // 未连接也显示“开始记录”；点击时再提示先连接，不再让按钮长期显示等待状态。
+        if (!recording) text = "开始记录";
         else if (paused) text = "继续记录";
         else text = "暂停记录";
         if (!text.equals(btnRecord.getText().toString())) {
@@ -255,11 +271,16 @@ public class MainActivity extends Activity {
                     (int) (72 * getResources().getDisplayMetrics().density),
                     LinearLayout.LayoutParams.WRAP_CONTENT);
             del.setLayoutParams(dParams);
-            del.setOnClickListener(v -> {
-                repo.deleteRide(id);
-                toast("已删除该骑行记录");
-                refreshHistory();
-            });
+            del.setOnClickListener(v -> new android.app.AlertDialog.Builder(this)
+                    .setTitle("删除骑行记录")
+                    .setMessage("删除后无法恢复，确定删除这次骑行吗？")
+                    .setPositiveButton("删除", (dlg, w) -> {
+                        repo.deleteRide(id);
+                        toast("已删除该骑行记录");
+                        refreshHistory();
+                    })
+                    .setNegativeButton("取消", null)
+                    .show());
             top.addView(del);
             card.addView(top);
 
