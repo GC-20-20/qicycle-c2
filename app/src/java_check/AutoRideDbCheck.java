@@ -18,8 +18,8 @@ public class AutoRideDbCheck {
         String repo = src("app/src/main/java/com/example/c2monitor/data/RideRepository.java");
         String svc = src("app/src/main/java/com/example/c2monitor/service/RideRecorderService.java");
 
-        // 数据库 v2：rides 增加 origin / pause_reason；迁移 old rows。
-        check(contract.contains("DB_VERSION = 2"), "schema version bumped to 2");
+        // 数据库 v4：rides 增加 origin / pause_reason / end_reason；迁移 old rows。
+        check(contract.contains("DB_VERSION = 4"), "schema version bumped to 4");
         check(contract.contains("origin TEXT"), "rides has origin column");
         check(contract.contains("pause_reason TEXT"), "rides has pause_reason column");
         check(helper.contains("ALTER TABLE rides ADD COLUMN origin"), "migration adds origin");

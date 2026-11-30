@@ -167,7 +167,8 @@ public class RideRecorderService extends Service {
             if (ACTION_START.equals(a)) startRecording();
             else if (ACTION_PAUSE.equals(a)) pauseRecording();
             else if (ACTION_FINISH.equals(a)) finishRecording();
-            else if (ACTION_AUTO_FINISH.equals(a)) finishRecording();
+            // 自动停稳确认通知里的「结束」由自动规则触发，必须标 AUTO，不能走默认 MANUAL。
+            else if (ACTION_AUTO_FINISH.equals(a)) finishRecording("AUTO");
             else if (ACTION_KEEP_RIDING.equals(a)) { cancelConfirmNotification(); keepRidingAfterAutoStop(); }
             else if (ACTION_QUERY_STATE.equals(a)) {
                 // 前台恢复时主动同步：Activity 可能错过了自动开始的状态广播。
@@ -269,7 +270,7 @@ public class RideRecorderService extends Service {
             if (lastActivityMs > 0 && AutoRideLogic.shouldFinishOnRecovery(
                     System.currentTimeMillis() - lastActivityMs)) {
                 long endMs = lastActivityMs;
-                saveFinishedRide(endMs, sourceBits);
+                saveFinishedRide(endMs, sourceBits, "AUTO");
                 activeRideId = -1;
                 state = RecordingState.IDLE;
                 resetRideMetrics();
@@ -587,7 +588,7 @@ public class RideRecorderService extends Service {
         if (AutoRideLogic.isAway(distM, awayHeldMs, validAwayPoints,
                 accuracy <= RideMath.GPS_ACCURACY_MAX_M)) {
             emitStatus("状态：已远离车辆，自动结束并保存");
-            finishRecording();
+            finishRecording("AUTO");
         }
     }
 
@@ -665,7 +666,7 @@ public class RideRecorderService extends Service {
         if (!canFinish) return;
         if (System.currentTimeMillis() - disconnectedSinceMs < AutoRideLogic.DISCONNECT_FINISH_MS) return;
         emitStatus("状态：蓝牙断开 20 秒，自动结束并保存");
-        finishRecording();
+        finishRecording("AUTO");
     }
 
     /**
@@ -845,16 +846,20 @@ public class RideRecorderService extends Service {
         main.postDelayed(() -> {
             if (autoStopPending) {
                 if (nm != null) nm.cancel(NOTIF_AUTO_CONFIRM);
-                finishRecording();
+                finishRecording("AUTO");
             }
         }, AutoRideLogic.CONFIRM_WINDOW_MS);
     }
 
-    private synchronized void finishRecording() {
+    private void finishRecording() {
+        finishRecording("MANUAL"); // 默认手动结束，自动路径显式传 AUTO
+    }
+
+    private synchronized void finishRecording(String reason) {
         cancelConfirmNotification(); // 结束流程统一撤销残留的“自动结束”通知
         if (state == RecordingState.IDLE || state == RecordingState.FINISHED) return;
         long endMs = System.currentTimeMillis();
-        saveFinishedRide(endMs, sourceBits);
+        saveFinishedRide(endMs, sourceBits, reason);
         activeRideId = -1;
         // 回到 IDLE：同一会话内可继续自动识别下一段骑行。
         state = RecordingState.IDLE;
@@ -873,12 +878,12 @@ public class RideRecorderService extends Service {
     }
 
     /** 正常结束与进程恢复共用的落库收尾：经过时长 = wall-clock，移动时长 = tick 累加。 */
-    private void saveFinishedRide(long endMs, String bits) {
+    private void saveFinishedRide(long endMs, String bits, String endReason) {
         long wallElapsedMs = rideStartTime > 0 ? Math.max(0, endMs - rideStartTime) : elapsedMs;
         repo.finishRide(activeRideId, endMs, wallElapsedMs, movingMs, tripKm * 1000,
                 AutoRideLogic.sourceLabel(bits),
                 RideMath.avgElapsedKmh(tripKm, wallElapsedMs),
-                RideMath.avgMovingKmh(tripKm, movingMs), maxSpeed);
+                RideMath.avgMovingKmh(tripKm, movingMs), maxSpeed, endReason);
     }
 
     /** 结束保存后清空内存累计，避免 IDLE 通知和实时页残留上一段数据。 */

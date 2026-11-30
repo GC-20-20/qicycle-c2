@@ -58,7 +58,7 @@ public class AutoReviewFixesCheck {
                 "away anchor not seeded from stale track point");
 
         // 9. 被杀恢复用 sourceBits 推导来源。
-        check(svc.contains("saveFinishedRide(endMs, sourceBits)")
+        check(svc.contains("saveFinishedRide(endMs, sourceBits, \"AUTO\")")
                         && svc.contains("AutoRideLogic.sourceLabel(bits)"),
                 "kill recovery derives distance source from sourceBits");
 

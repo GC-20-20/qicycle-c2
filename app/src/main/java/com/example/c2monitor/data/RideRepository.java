@@ -16,10 +16,17 @@ public class RideRepository {
         helper = new DbHelper(context);
     }
 
+    /** 统一原因归一化：只认 AUTO/MANUAL/UNKNOWN，其他值归 UNKNOWN，不猜手动。 */
+    public static String normalizeReason(String value) {
+        if ("AUTO".equals(value)) return "AUTO";
+        if ("MANUAL".equals(value)) return "MANUAL";
+        return "UNKNOWN";
+    }
+
     public long startRide(long startMs, String origin) {
         SQLiteDatabase db = helper.getWritableDatabase();
         ContentValues v = new ContentValues();
-        v.put("origin", "AUTO".equals(origin) ? "AUTO" : "MANUAL");
+        v.put("origin", normalizeReason(origin));
         v.put("pause_reason", "NONE");
         v.put("start_ms", startMs);
         v.put("end_ms", 0);
@@ -36,9 +43,11 @@ public class RideRepository {
     }
 
     public void finishRide(long id, long endMs, long elapsedMs, long movingMs,
-                           double distanceM, String source, double avg, double avgMoving, double max) {
+                           double distanceM, String source, double avg, double avgMoving, double max,
+                           String endReason) {
         SQLiteDatabase db = helper.getWritableDatabase();
         ContentValues v = new ContentValues();
+        v.put("end_reason", normalizeReason(endReason));
         v.put("end_ms", endMs);
         v.put("elapsed_ms", elapsedMs);
         v.put("moving_ms", movingMs);
@@ -119,13 +128,14 @@ public class RideRepository {
     public List<RideSummary> listRides() {
         SQLiteDatabase db = helper.getReadableDatabase();
         Cursor c = db.query("rides",
-                new String[]{"id", "start_ms", "elapsed_ms", "moving_ms", "distance_m", "avg_moving_kmh"},
+                new String[]{"id", "start_ms", "elapsed_ms", "moving_ms", "distance_m", "avg_moving_kmh",
+                        "origin", "end_reason"},
                 "end_ms > 0", null, null, null, "start_ms DESC");
         List<RideSummary> out = new ArrayList<>();
         try {
             while (c.moveToNext()) {
                 out.add(new RideSummary(c.getLong(0), c.getLong(1), c.getLong(2),
-                        c.getLong(3), c.getDouble(4), c.getDouble(5)));
+                        c.getLong(3), c.getDouble(4), c.getDouble(5), c.getString(6), c.getString(7)));
             }
         } finally {
             c.close();
@@ -137,12 +147,14 @@ public class RideRepository {
         SQLiteDatabase db = helper.getReadableDatabase();
         Cursor c = db.query("rides",
                 new String[]{"id", "start_ms", "end_ms", "elapsed_ms", "moving_ms", "distance_m",
-                        "distance_source", "avg_speed_kmh", "avg_moving_kmh", "max_speed_kmh"},
+                        "distance_source", "avg_speed_kmh", "avg_moving_kmh", "max_speed_kmh",
+                        "origin", "end_reason"},
                 "id=?", new String[]{String.valueOf(id)}, null, null, null);
         try {
             if (!c.moveToFirst()) return null;
             return new RideDetail(c.getLong(0), c.getLong(1), c.getLong(2), c.getLong(3), c.getLong(4),
-                    c.getDouble(5), c.getString(6), c.getDouble(7), c.getDouble(8), c.getDouble(9));
+                    c.getDouble(5), c.getString(6), c.getDouble(7), c.getDouble(8), c.getDouble(9),
+                    c.getString(10), c.getString(11));
         } finally { c.close(); }
     }
 
@@ -213,9 +225,13 @@ public class RideRepository {
 
     /** 调试接口：写入一段虚拟骑行并直接返回其 ID，不影响 app_state/active ride。 */
     public long insertDebugRide(long startMs, long endMs, long elapsedMs, long movingMs,
-                                double distanceM, String source, double avg, double avgMoving, double max) {
+                                double distanceM, String source, double avg, double avgMoving, double max,
+                                String origin, String endReason) {
         SQLiteDatabase db = helper.getWritableDatabase();
         ContentValues v = new ContentValues();
+        v.put("origin", normalizeReason(origin));
+        v.put("end_reason", normalizeReason(endReason));
+        v.put("pause_reason", "NONE");
         v.put("start_ms", startMs);
         v.put("end_ms", endMs);
         v.put("elapsed_ms", elapsedMs);
@@ -372,12 +388,14 @@ public class RideRepository {
     public static final class RideDetail {
         public final long id, startMs, endMs, elapsedMs, movingMs;
         public final double distanceM, avgSpeedKmh, avgMovingKmh, maxSpeedKmh;
-        public final String source;
+        public final String source, origin, endReason;
         RideDetail(long id, long startMs, long endMs, long elapsedMs, long movingMs,
-                   double distanceM, String source, double avgSpeedKmh, double avgMovingKmh, double maxSpeedKmh) {
+                   double distanceM, String source, double avgSpeedKmh, double avgMovingKmh, double maxSpeedKmh,
+                   String origin, String endReason) {
             this.id = id; this.startMs = startMs; this.endMs = endMs; this.elapsedMs = elapsedMs;
             this.movingMs = movingMs; this.distanceM = distanceM; this.source = source;
             this.avgSpeedKmh = avgSpeedKmh; this.avgMovingKmh = avgMovingKmh; this.maxSpeedKmh = maxSpeedKmh;
+            this.origin = origin; this.endReason = endReason;
         }
     }
 
@@ -389,10 +407,12 @@ public class RideRepository {
     public static final class RideSummary {
         public final long id, startMs, elapsedMs, movingMs;
         public final double distanceM, avgMovingKmh;
+        public final String origin, endReason;
         RideSummary(long id, long startMs, long elapsedMs, long movingMs,
-                    double distanceM, double avgMovingKmh) {
+                    double distanceM, double avgMovingKmh, String origin, String endReason) {
             this.id = id; this.startMs = startMs; this.elapsedMs = elapsedMs;
             this.movingMs = movingMs; this.distanceM = distanceM; this.avgMovingKmh = avgMovingKmh;
+            this.origin = origin; this.endReason = endReason;
         }
     }
 }

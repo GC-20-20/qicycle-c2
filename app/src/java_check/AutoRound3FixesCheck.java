@@ -61,7 +61,7 @@ public class AutoRound3FixesCheck {
                 "recomputeAggregates javadoc restored");
 
         // 10. 结束统一撤销确认通知。
-        check(svc.contains("private synchronized void finishRecording() {\n        cancelConfirmNotification();"),
+        check(svc.contains("private synchronized void finishRecording(String reason) {\n        cancelConfirmNotification();"),
                 "finish cancels outstanding confirmation notification");
 
         System.out.println("ALL PASS");

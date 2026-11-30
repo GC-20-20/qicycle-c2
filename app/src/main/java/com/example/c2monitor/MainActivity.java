@@ -247,11 +247,12 @@ public class MainActivity extends Activity {
             top.setOrientation(LinearLayout.HORIZONTAL);
             top.setGravity(android.view.Gravity.CENTER_VERTICAL);
             Button b = new Button(this);
-            b.setText(String.format(Locale.US, "%s\n%.2f km · %s · %.1f km/h",
+            b.setText(String.format(Locale.US, "%s\n%.2f km · %s · %.1f km/h\n%s",
                     new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(new java.util.Date(r.startMs)),
                     r.distanceM / 1000,
                     com.example.c2monitor.ui.RideViewData.formatDuration(r.elapsedMs),
-                    r.avgMovingKmh));
+                    r.avgMovingKmh,
+                    com.example.c2monitor.ui.RideViewData.triggerLabel(r.origin, r.endReason)));
             b.setTextSize(13);
             LinearLayout.LayoutParams bParams = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
             bParams.setMargins(0, 0, 8, 0);
@@ -316,7 +317,7 @@ public class MainActivity extends Activity {
         // addSample 用 -1 占位后修正 ride_id
         long id = repo.insertDebugRide(startMs, endMs, endMs - startMs, movingMs,
                 distKm * 1000, "MIXED", sum / movingSamples(samples),
-                distKm * 3_600_000.0 / movingMs, max);
+                distKm * 3_600_000.0 / movingMs, max, "MANUAL", "MANUAL");
         repo.attachSamplesToRide(-1, id);
         refreshHistory();
         toast("已生成示例骑行");

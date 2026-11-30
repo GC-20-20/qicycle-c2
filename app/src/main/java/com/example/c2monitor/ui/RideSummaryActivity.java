@@ -53,7 +53,8 @@ public class RideSummaryActivity extends Activity {
         final RideRepository.RideDetail d = repo.getRide(id);
         if (d == null) { finish(); return; }
 
-        ((TextView) findViewById(R.id.tvDate)).setText(new Date(d.startMs).toLocaleString());
+        ((TextView) findViewById(R.id.tvDate)).setText(new Date(d.startMs).toLocaleString()
+                + "\n" + RideViewData.triggerLabel(d.origin, d.endReason));
         ((TextView) findViewById(R.id.tvDistance)).setText(RideViewData.formatDistance(d.distanceM));
         ((TextView) findViewById(R.id.tvMoving)).setText("移动时长\n" + RideViewData.formatDuration(d.movingMs));
         ((TextView) findViewById(R.id.tvElapsed)).setText("记录时长\n" + RideViewData.formatDuration(d.elapsedMs));
