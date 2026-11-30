@@ -4,6 +4,7 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.util.AttributeSet;
 import android.view.View;
 
@@ -19,10 +20,17 @@ public class ChartView extends View {
     private final Paint dot = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint batLine = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint batLabel = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint timeAxis = new Paint(Paint.ANTI_ALIAS_FLAG);
+    // 复用绘制缓冲，避免每次 onDraw 都分配数组/Path（审查第 5 项）。
+    private final Path scratchSpeedPath = new Path();
+    private final Path scratchBatPath = new Path();
+    private final Path scratchLinePath = new Path();
+    private float[] scratchXs = new float[0], scratchYs = new float[0], scratchBy = new float[0];
     private List<Double> values;
     private boolean barMode;
     private String unit = "km/h";
     private List<Double> battery;
+    private List<Long> sampleTimes; // 采样时间戳，用于曲线底部时间轴
     private List<String> timeLabels;
 
     public ChartView(Context c) { this(c, null); }
@@ -37,26 +45,33 @@ public class ChartView extends View {
         batLine.setColor(0xFF34C759); batLine.setStrokeWidth(3f);
         batLine.setStyle(Paint.Style.STROKE); batLine.setStrokeCap(Paint.Cap.ROUND);
         batLabel.setColor(0xFF34C759); batLabel.setTextSize(20f);
+        timeAxis.setColor(0xFF9CA3AF); timeAxis.setStrokeWidth(2f); timeAxis.setTextSize(18f);
     }
 
     /** 设置曲线纵轴单位，默认 km/h；统计页可传 km。 */
     public void setUnit(String u) { this.unit = u == null ? "" : u; invalidate(); }
 
     public void setValues(List<Double> v) {
-        this.values = v; this.battery = null; this.timeLabels = null; this.barMode = false; invalidate();
+        this.values = v; this.battery = null; this.sampleTimes = null; this.timeLabels = null; this.barMode = false; invalidate();
     }
     public void setBars(List<Double> v) {
-        this.values = v; this.battery = null; this.timeLabels = null; this.barMode = true; invalidate();
+        this.values = v; this.battery = null; this.sampleTimes = null; this.timeLabels = null; this.barMode = true; invalidate();
     }
 
     /** 横向条形图：左侧时间标签，右侧数值，底部时间轴刻度。 */
     public void setHorizontalBars(List<Double> v, List<String> labels) {
-        this.values = v; this.timeLabels = labels; this.battery = null; this.barMode = true; invalidate();
+        this.values = v; this.timeLabels = labels; this.battery = null; this.sampleTimes = null; this.barMode = true; invalidate();
     }
 
     /** 双折线：左轴速度（蓝），右轴电量 0..100（绿）。 */
     public void setDual(List<Double> speed, List<Double> batteryPct) {
-        this.values = speed; this.battery = batteryPct; this.timeLabels = null; this.barMode = false; invalidate();
+        setDual(speed, batteryPct, null);
+    }
+
+    /** 双折线 + 底部时间轴：times 为各采样点时间戳（毫秒），可为 null。 */
+    public void setDual(List<Double> speed, List<Double> batteryPct, List<Long> times) {
+        this.values = speed; this.battery = batteryPct; this.sampleTimes = times;
+        this.timeLabels = null; this.barMode = false; invalidate();
     }
 
     @Override
@@ -74,7 +89,9 @@ public class ChartView extends View {
         }
         if (battery != null) {
             float dualRightPad = com.example.c2monitor.domain.ChartLayout.rightAxisPad(batLabel.getTextSize());
-            drawDual(canvas, w, h, leftPad, dualRightPad, topPad, plotH);
+            float axisH = (sampleTimes != null && sampleTimes.size() >= 2) ? 22f : 0f;
+            drawDual(canvas, w, h, leftPad, dualRightPad, topPad, plotH - axisH);
+            if (axisH > 0) drawTimeAxis(canvas, w, h, leftPad, dualRightPad, topPad, plotH - axisH);
             return;
         }
         if (barMode && timeLabels != null) {
@@ -111,15 +128,28 @@ public class ChartView extends View {
         }
 
         float step = (w - leftPad - rightPad) / Math.max(1f, values.size() - 1);
-        float prevX = leftPad, prevY = topPad + plotH;
         int maxIdx = 0;
         for (int i = 1; i < values.size(); i++) if (values.get(i) > values.get(maxIdx)) maxIdx = i;
-        for (int i = 0; i < values.size(); i++) {
-            float x = leftPad + i * step;
-            float y = topPad + plotH - (float) (values.get(i) / niceMax) * plotH;
-            if (i > 0) canvas.drawLine(prevX, prevY, x, y, line);
-            prevX = x; prevY = y;
+        int cnt = values.size();
+        ensureScratch(cnt);
+        for (int i = 0; i < cnt; i++)
+            scratchYs[i] = topPad + plotH - (float) (values.get(i) / niceMax) * plotH;
+        scratchLinePath.reset();
+        scratchLinePath.moveTo(leftPad, scratchYs[0]);
+        for (int i = 0; i < cnt - 1; i++) {
+            double[] cy = com.example.c2monitor.domain.ChartSmoothing.controlY(
+                    com.example.c2monitor.domain.ChartSmoothing.yAt(scratchYs, i - 1),
+                    scratchYs[i], scratchYs[i + 1],
+                    com.example.c2monitor.domain.ChartSmoothing.yAt(scratchYs, i + 2));
+            float x0 = leftPad + i * step, x1 = x0 + step;
+            float[] cx = com.example.c2monitor.domain.ChartTimeAxis.controlX(x0, x1);
+            scratchLinePath.cubicTo(cx[0],
+                    (float) com.example.c2monitor.domain.ChartSmoothing.clampY(cy[0], topPad, topPad + plotH),
+                    cx[1],
+                    (float) com.example.c2monitor.domain.ChartSmoothing.clampY(cy[1], topPad, topPad + plotH),
+                    x1, scratchYs[i + 1]);
         }
+        canvas.drawPath(scratchLinePath, line);
         // 峰值圆点与数值标注。
         float mx = leftPad + maxIdx * step;
         float my = topPad + plotH - (float) (values.get(maxIdx) / niceMax) * plotH;
@@ -150,31 +180,109 @@ public class ChartView extends View {
 
         int n = Math.min(values.size(), battery.size());
         if (n < 1) return;
-        float step = n > 1 ? (w - leftPad - rightPad) / (n - 1) : 0;
-        float prevSX = 0, prevSY = 0, prevBX = 0, prevBY = 0;
+        float plotW = w - leftPad - rightPad;
         int peakIdx = 0;
         for (int i = 1; i < n; i++) if (values.get(i) > values.get(peakIdx)) peakIdx = i;
+
+        // 曲线与时间轴共用同一套“真实时间 → x”映射（审查第 1 项）。
+        ensureScratch(n);
         for (int i = 0; i < n; i++) {
-            float x = leftPad + i * step;
-            float sy = com.example.c2monitor.domain.ChartScale.yFor(values.get(i), niceMax, topPad, plotH);
-            float by = com.example.c2monitor.domain.ChartScale.yFor(battery.get(i), 100, topPad, plotH);
-            if (i > 0) {
-                canvas.drawLine(prevSX, prevSY, x, sy, line);
-                if (battery.get(i) >= 0 && battery.get(i - 1) >= 0)
-                    canvas.drawLine(prevBX, prevBY, x, by, batLine);
-            }
-            if (i == peakIdx) {
-                canvas.drawCircle(x, sy, 7f, dot);
-                drawAnnotation(canvas, w, x, sy - 16f,
-                        com.example.c2monitor.domain.ChartAnnotations.peakSpeedText(values), label);
-            }
-            if (i == 0 || i == n - 1) {
-                canvas.drawCircle(x, by, 7f, batLine);
+            scratchXs[i] = leftPad + (float) com.example.c2monitor.domain.ChartTimeAxis
+                    .timeFraction(sampleTimes, i, n) * plotW;
+            scratchYs[i] = com.example.c2monitor.domain.ChartScale.yFor(values.get(i), niceMax, topPad, plotH);
+            double b = battery.get(i);
+            scratchBy[i] = b >= 0
+                    ? com.example.c2monitor.domain.ChartScale.yFor(b, 100, topPad, plotH)
+                    : Float.NaN; // -1 未知电量：不连线、不画点（审查第 2 项）
+        }
+
+        // Catmull-Rom 平滑：曲线严格经过每个数据点，峰值标注与曲线一致（审查第 3 项）。
+        scratchSpeedPath.reset();
+        scratchSpeedPath.moveTo(scratchXs[0], scratchYs[0]);
+        for (int i = 0; i < n - 1; i++) {
+            double[] cy = com.example.c2monitor.domain.ChartSmoothing.controlY(
+                    com.example.c2monitor.domain.ChartSmoothing.yAt(scratchYs, i - 1),
+                    scratchYs[i], scratchYs[i + 1],
+                    com.example.c2monitor.domain.ChartSmoothing.yAt(scratchYs, i + 2));
+            float[] cx = com.example.c2monitor.domain.ChartTimeAxis.controlX(scratchXs[i], scratchXs[i + 1]);
+            scratchSpeedPath.cubicTo(cx[0],
+                    (float) com.example.c2monitor.domain.ChartSmoothing.clampY(cy[0], topPad, topPad + plotH),
+                    cx[1],
+                    (float) com.example.c2monitor.domain.ChartSmoothing.clampY(cy[1], topPad, topPad + plotH),
+                    scratchXs[i + 1], scratchYs[i + 1]);
+        }
+        canvas.drawPath(scratchSpeedPath, line);
+
+        // 电量曲线：只在相邻两点都有效时连接；无效点断开，绝不画到 0%（审查第 2 项）。
+        scratchBatPath.reset();
+        for (int i = 0; i < n - 1; i++) {
+            if (Float.isNaN(scratchBy[i]) || Float.isNaN(scratchBy[i + 1])) continue;
+            // 该段的起点：若前一点无效或这是第一段，需要 moveTo。
+            if (i == 0 || Float.isNaN(scratchBy[i - 1]))
+                scratchBatPath.moveTo(scratchXs[i], scratchBy[i]);
+            double y0 = (i >= 1 && !Float.isNaN(scratchBy[i - 1])) ? scratchBy[i - 1] : scratchBy[i];
+            double y3 = (i + 2 < n && !Float.isNaN(scratchBy[i + 2])) ? scratchBy[i + 2] : scratchBy[i + 1];
+            double[] cy = com.example.c2monitor.domain.ChartSmoothing.controlY(
+                    y0, scratchBy[i], scratchBy[i + 1], y3);
+            float[] cx = com.example.c2monitor.domain.ChartTimeAxis.controlX(scratchXs[i], scratchXs[i + 1]);
+            scratchBatPath.cubicTo(cx[0],
+                    (float) com.example.c2monitor.domain.ChartSmoothing.clampY(cy[0], topPad, topPad + plotH),
+                    cx[1],
+                    (float) com.example.c2monitor.domain.ChartSmoothing.clampY(cy[1], topPad, topPad + plotH),
+                    scratchXs[i + 1], scratchBy[i + 1]);
+        }
+        canvas.drawPath(scratchBatPath, batLine);
+
+        // 峰值标注落在真实数据点上，平滑后曲线也经过该点。
+        canvas.drawCircle(scratchXs[peakIdx], scratchYs[peakIdx], 7f, dot);
+        drawAnnotation(canvas, w, scratchXs[peakIdx], scratchYs[peakIdx] - 16f,
+                com.example.c2monitor.domain.ChartAnnotations.peakSpeedText(values), label);
+        // 电量起止标注只画在有效点上，且用真实的首/末有效电量值。
+        int firstValid = -1, lastValid = -1;
+        for (int i = 0; i < n; i++) if (!Float.isNaN(scratchBy[i])) { if (firstValid < 0) firstValid = i; lastValid = i; }
+        if (firstValid == lastValid && firstValid >= 0) {
+            // 只有一个有效电量点：画一次，标注为“电量”，避免起止两行重叠。
+            int i = firstValid;
+            canvas.drawCircle(scratchXs[i], scratchBy[i], 7f, batLine);
+            drawAnnotation(canvas, w, scratchXs[i], scratchBy[i] - 14f,
+                    com.example.c2monitor.domain.ChartAnnotations.batteryText("电量", battery.get(i).intValue()), batLabel);
+        } else {
+            for (int i : new int[]{firstValid, lastValid}) {
+                if (i < 0 || Float.isNaN(scratchBy[i])) continue;
+                canvas.drawCircle(scratchXs[i], scratchBy[i], 7f, batLine);
                 String txt = com.example.c2monitor.domain.ChartAnnotations.batteryText(
-                        i == 0 ? "起始电量" : "结束电量", battery.get(i).intValue());
-                drawAnnotation(canvas, w, x, by + (i == 0 ? 34f : -14f), txt, batLabel);
+                        i == firstValid ? "起始电量" : "结束电量", battery.get(i).intValue());
+                drawAnnotation(canvas, w, scratchXs[i], scratchBy[i] + (i == firstValid ? 34f : -14f), txt, batLabel);
             }
-            prevSX = x; prevSY = sy; prevBX = x; prevBY = by;
+        }
+    }
+
+    private void ensureScratch(int n) {
+        if (scratchXs.length < n) {
+            scratchXs = new float[n];
+            scratchYs = new float[n];
+            scratchBy = new float[n];
+        }
+    }
+
+    /** 曲线底部的极简时间轴：浅灰基线 + 少量分钟刻度，不遮挡曲线。 */
+    private void drawTimeAxis(Canvas canvas, int w, int h, float leftPad, float rightPad,
+                              float topPad, float plotH) {
+        long span = com.example.c2monitor.domain.ChartTimeAxis.spanMs(sampleTimes);
+        if (span <= 0) return;
+        double totalMin = span / 60000.0;
+        float axisY = topPad + plotH + 14f;
+        float x0 = leftPad, width = w - leftPad - rightPad;
+        canvas.drawLine(x0, axisY - 4f, x0 + width, axisY - 4f, timeAxis);
+        int maxTicks = Math.max(2, (int) (width / 70f));
+        for (double m : com.example.c2monitor.domain.ChartTimeAxis.minuteTicks(span, maxTicks)) {
+            float x = com.example.c2monitor.domain.ChartTimeAxis.xForMinute(m, totalMin, x0, width);
+            canvas.drawLine(x, axisY - 6f, x, axisY - 2f, timeAxis);
+            String txt = m >= 10 ? String.format(Locale.US, "%.0f分", m)
+                    : String.format(Locale.US, "%.1f分", m);
+            float tw = timeAxis.measureText(txt);
+            float tx = Math.max(2f, Math.min(w - tw - 2f, x - tw / 2f));
+            canvas.drawText(txt, tx, axisY + 14f, timeAxis);
         }
     }
 

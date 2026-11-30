@@ -91,6 +91,7 @@ public class RideRecorderService extends Service {
     private BluetoothGatt connectAttemptGatt;
     private String targetAddress;
     private boolean scanning;
+    private volatile boolean reconnecting; // 已排定重连/直连重试，通知栏据此显示“重连中”
     private volatile boolean deviceConnected;
 
     private volatile RecordingState state = RecordingState.IDLE;
@@ -132,7 +133,8 @@ public class RideRecorderService extends Service {
         repo = new RideRepository(this);
         autoRecordEnabled = repo.isAutoRecordEnabled();
         createChannel();
-        startForeground(NOTIF_ID, buildNotification("待机 · 未开始记录"));
+        lastNotificationText = initialNotificationText();
+        startForeground(NOTIF_ID, buildNotification(lastNotificationText));
         recoverActiveRide();
         startGps(); // 服务启动即开始定位，不必等到开始记录
         startBle();
@@ -141,15 +143,21 @@ public class RideRecorderService extends Service {
                 checkDisconnectFinish();
                 long now = System.currentTimeMillis();
                 boolean bleFresh = lastFrameTime > 0 && now - lastFrameTime <= 5000;
-                boolean gpsFresh = lastGpsFixMs > 0 && now - lastGpsFixMs <= 10000;
-                // 车停着重复发同一帧、又没有 GPS 时也要推进计时；
-                // 两个来源都陈旧时按 0 速度计，绝不能用断连前的旧速度继续积分。
+                // 速度来源永远只有 BLE：GPS 只用于轨迹/远离/停稳辅助，绝不参与里程积分。
+                // BLE 失联（断连）时按 0 速度计，不用 GPS 速度，也不沿用断连前的旧速度。
                 if (RideMath.stateAllowsTick(state.name()) && now - lastTickCallMs >= 1500) {
-                    double speedForTick = bleFresh || gpsFresh ? lastSpeed : 0;
-                    String sourceForTick = bleFresh ? "BLE" : (gpsFresh ? "GPS" : "NONE");
+                    double speedForTick = bleFresh ? lastSpeed : 0;
+                    String sourceForTick = bleFresh ? "BLE" : "NONE";
+                    // BLE 失联时把显示速度也归零；用帧时间二次校验，避免刚到的帧被误清（显示闪烁）。
+                    if (!bleFresh && System.currentTimeMillis() - lastFrameTime > 5000) {
+                        lastSpeed = 0; lastSource = "NONE";
+                    }
                     tick(speedForTick, sourceForTick, now);
                 } else if (state == RecordingState.IDLE) {
                     // 自动开始只认 BLE：没有新鲜 BLE 速度时按 0 计，绝不用 GPS 兜底。
+                    if (!bleFresh && System.currentTimeMillis() - lastFrameTime > 5000) {
+                        lastSpeed = 0; lastSource = "NONE";
+                    }
                     evaluateAutoStart(bleFresh ? lastSpeed : 0, now);
                 }
                 if ((state == RecordingState.RECORDING || state == RecordingState.PAUSED) && deviceConnected) {
@@ -236,11 +244,30 @@ public class RideRecorderService extends Service {
                 .build();
     }
 
+    private volatile String lastNotificationText;
+
+    /** 初始通知与后续同格式：状态 + 距离/时长两行，避免启动瞬间只有一行。 */
+    private static String initialNotificationText() {
+        return com.example.c2monitor.domain.NotificationStatus.label("IDLE", false, false)
+                + "\n" + String.format(Locale.US, "%.2f km · %d:%02d", 0.0, 0, 0);
+    }
+
     private void updateNotification() {
         NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
-        if (nm != null && !autoStopPending) nm.notify(NOTIF_ID, buildNotification(
-                String.format(Locale.US, "%s · %.2f km · %d:%02d",
-                        state.name(), tripKm, (int) (movingMs / 60000), (int) (movingMs / 1000) % 60)));
+        if (nm == null || autoStopPending) return;
+        String status = com.example.c2monitor.domain.NotificationStatus.label(
+                state.name(), deviceConnected, scanning, reconnecting);
+        String km = String.format(Locale.US, "%.2f km · %d:%02d",
+                tripKm, (int) (movingMs / 60000), (int) (movingMs / 1000) % 60);
+        String text = status + "\n" + km;
+        publishNotification(nm, text);
+    }
+
+    /** 去重的“比较+赋值+notify”必须原子，避免 BLE 线程与主线程并发时旧文案回退。 */
+    private synchronized void publishNotification(NotificationManager nm, String text) {
+        if (text.equals(lastNotificationText)) return;
+        lastNotificationText = text;
+        nm.notify(NOTIF_ID, buildNotification(text));
     }
 
     private void recoverActiveRide() {
@@ -309,6 +336,7 @@ public class RideRecorderService extends Service {
             return;
         }
         scanning = true;
+        reconnecting = false; // 已转为扫描态，通知栏显示“扫描中”而非“重连中”
         // 进入新扫描时清掉旧的直连计数，避免上一次失败的次数把本次扫描带进死循环。
         reconnectAttempts = 0;
         scanner = a.getBluetoothLeScanner();
@@ -328,8 +356,10 @@ public class RideRecorderService extends Service {
     }
 
     private void scheduleReconnect(long delayMs) {
+        reconnecting = true;
         main.removeCallbacks(reconnectRunnable);
         main.postDelayed(reconnectRunnable, delayMs);
+        updateNotification(); // 进入重连态后刷新通知栏
     }
 
     private final Runnable reconnectRunnable = new Runnable() {
@@ -417,6 +447,7 @@ public class RideRecorderService extends Service {
             }
             if (newState == BluetoothProfile.STATE_CONNECTED) {
                 deviceConnected = true;
+                reconnecting = false;
                 disconnectedSinceMs = 0;
                 disconnectGraceUntilMs = 0;
                 reconnectAttempts = 0;
@@ -538,12 +569,9 @@ public class RideRecorderService extends Service {
         }
 
         if (gpsEma < 0) gpsEma = raw; else gpsEma = RideMath.ema(gpsEma, raw, 0.3);
-        gpsSpeedKmh = gpsEma;
-        boolean bleFresh = lastFrameTime > 0 && now - lastFrameTime <= 5000;
-        // BLE 新鲜时完全以 BLE 为准，包括 0 km/h；不能用 GPS 漂移覆盖静止状态。
-        if (bleFresh) { lastSource = "BLE"; }
-        else { lastSource = "GPS"; lastSpeed = gpsSpeedKmh; }
-        if (RideMath.stateAllowsTick(state.name())) tick(lastSpeed, lastSource, now);
+        gpsSpeedKmh = gpsEma; // 仅作停稳判定与样本记录辅助，绝不作为速度来源
+        // 速度来源只认 BLE：GPS 回调不覆盖 lastSpeed，也不触发 tick 积分。
+        // 这样断连后速度来源只会是 BLE 或 NONE，不会出现 GPS 来源。
         emitTelemetry();
     }
 
@@ -916,6 +944,7 @@ public class RideRecorderService extends Service {
     }
 
     private void emitStatus(String s) {
+        updateNotification(); // 状态变化即时刷新通知栏（含连接状态）
         Intent i = new Intent(ACTION_TELEMETRY);
         i.putExtra(EXTRA_EVENT, EVENT_STATUS);
         i.putExtra(EXTRA_STATUS, s);

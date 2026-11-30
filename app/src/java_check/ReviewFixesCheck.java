@@ -46,10 +46,10 @@ public class ReviewFixesCheck {
                 "speed change keeps replay progress");
 
         // 5. 图表模式互斥。
-        check(chart.contains("public void setHorizontalBars") && chart.contains("this.battery = null; this.barMode = true"),
+        check(chart.contains("public void setHorizontalBars") && chart.contains("this.battery = null; this.sampleTimes = null; this.barMode = true"),
                 "horizontal bars clear battery mode");
-        check(chart.contains("this.battery = batteryPct; this.timeLabels = null"),
-                "dual mode clears time labels");
+        check(chart.contains("this.values = speed; this.battery = batteryPct; this.sampleTimes = times;"),
+                "dual mode clears time labels via delegated setter");
 
         // 6. 电量空值不伪装成 0%。
         check(repo.contains("c.isNull(2) ? -1 : c.getInt(2)"), "NULL battery maps to -1 sentinel");

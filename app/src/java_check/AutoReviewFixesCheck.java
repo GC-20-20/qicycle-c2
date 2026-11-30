@@ -20,7 +20,7 @@ public class AutoReviewFixesCheck {
 
         // 1. 确认通知独立 ID，且待确认时不被普通状态通知覆盖。
         check(svc.contains("NOTIF_AUTO_CONFIRM"), "auto-finish uses a separate notification id");
-        check(svc.contains("&& !autoStopPending) nm.notify(NOTIF_ID"),
+        check(svc.contains("if (nm == null || autoStopPending) return;"),
                 "normal notification suppressed while confirmation pending");
 
         // 2. 结束后回到 IDLE，允许同一会话内再次自动开始。

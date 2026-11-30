@@ -64,12 +64,14 @@ public class RideSummaryActivity extends Activity {
 
         List<RideRepository.ChartPoint> points = repo.getChartPoints(id);
         List<Double> speed = new ArrayList<>(), battery = new ArrayList<>();
+        List<Long> times = new ArrayList<>();
         for (RideRepository.ChartPoint p : points) {
             speed.add(p.speedKmh);
             battery.add((double) p.batteryPct);
+            times.add(p.tMs);
         }
         ChartView chart = findViewById(R.id.chart);
-        chart.setDual(speed, battery);
+        chart.setDual(speed, battery, times);
 
         track = findViewById(R.id.track);
         track.setTrack(points);

@@ -17,8 +17,10 @@ public class ChartAnnotationsUiCheck {
         check(chart.contains("peakSpeedText(values)"), "chart draws peak speed annotation");
         check(chart.contains("\"起始电量\""), "chart draws start battery annotation");
         check(chart.contains("\"结束电量\""), "chart draws end battery annotation");
-        check(chart.contains("i == peakIdx"), "peak marked at actual maximum index");
-        check(chart.contains("i == 0 || i == n - 1"), "battery marked at first and last sample");
+        check(chart.contains("scratchXs[peakIdx]") && chart.contains("scratchYs[peakIdx]"),
+                "peak marked at actual maximum index on smoothed path");
+        check(chart.contains("firstValid") && chart.contains("lastValid"),
+                "battery marked at first and last valid sample");
         check(chart.contains("drawAnnotation"), "annotations clamped inside chart width");
         System.out.println("ALL PASS");
     }

@@ -16,9 +16,9 @@ public class AutoRound10FixesCheck {
         String svc = src("app/src/main/java/com/example/c2monitor/service/RideRecorderService.java");
         String parser = src("app/src/main/java/com/example/c2monitor/C2FrameParser.java");
 
-        // 1. 无新鲜数据时不再用陈旧速度积分。
-        check(svc.contains("double speedForTick = bleFresh || gpsFresh ? lastSpeed : 0;"),
-                "idle loop uses zero speed when both sources are stale");
+        // 1. 无新鲜 BLE 时不再用陈旧速度积分（GPS 不做速度来源）。
+        check(svc.contains("double speedForTick = bleFresh ? lastSpeed : 0;"),
+                "idle loop uses zero speed when BLE is stale");
 
         // 2. 恢复后的断连结束有宽限期。
         check(svc.contains("disconnectGraceUntilMs"), "recovery gives reconnect a grace period");

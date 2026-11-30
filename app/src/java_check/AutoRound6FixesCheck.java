@@ -34,10 +34,13 @@ public class AutoRound6FixesCheck {
         check(!svc.contains("\"NONE\".equals(pauseReason) && lastActivityMs > 0"),
                 "paused ride also finalized on stale recovery");
 
-        // 5. BLE 报 0 时不再被 GPS 漂移覆盖。
-        check(!svc.contains("lastSpeed = (lastSpeed > 0 ? lastSpeed : gpsSpeedKmh)"),
-                "BLE zero speed not replaced by GPS drift");
-        check(svc.contains("if (bleFresh) { lastSource = \"BLE\"; }"),
+        // 5. GPS 速度绝不做速度来源：只在 BLE 新鲜时积分，失联按 0 计。
+        check(!svc.contains("lastSpeed = gpsSpeedKmh"),
+                "GPS speed never overrides lastSpeed");
+        check(svc.contains("double speedForTick = bleFresh ? lastSpeed : 0;")
+                        && svc.contains("String sourceForTick = bleFresh ? \"BLE\" : \"NONE\";"),
+                "tick speed source is BLE-only; disconnected counts as zero/NONE");
+        check(svc.contains("lastSource = \"BLE\";"),
                 "fresh BLE keeps its own speed");
 
         // 6. 恢复后启动断连计时。
