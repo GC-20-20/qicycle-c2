@@ -308,8 +308,10 @@ public class RideRecorderService extends Service {
             return;
         }
         scanning = true;
+        // 进入新扫描时清掉旧的直连计数，避免上一次失败的次数把本次扫描带进死循环。
+        reconnectAttempts = 0;
         scanner = a.getBluetoothLeScanner();
-        if (scanner == null) { scheduleReconnect(10000); return; }
+        if (scanner == null) { scanning = false; emitStatus("状态：扫描不可用"); scheduleReconnect(10000); return; }
         emitStatus("状态：扫描中…");
         scanner.startScan(scanCb);
         main.postDelayed(() -> {
@@ -317,7 +319,9 @@ public class RideRecorderService extends Service {
             if (scanning) {
                 scanning = false;
                 if (scanner != null) { try { scanner.stopScan(scanCb); } catch (Exception ignored) {} }
-                if (!deviceConnected && targetAddress == null) scheduleReconnect(15000);
+                // 扫描超时后状态必须回到“等待重试”，否则界面会一直停在“扫描中…”。
+                emitStatus("状态：未发现车辆，15 秒后重试");
+                if (!deviceConnected) scheduleReconnect(15000);
             }
         }, 15000);
     }
@@ -346,12 +350,10 @@ public class RideRecorderService extends Service {
                     scheduleReconnect(5000);
                 }
             } else {
-                // 直连连续失败：清掉地址重新扫描。
+                // 直连连续失败：保留已知 MAC 作为扫描兜底（广播里可能不带名称），重新扫描。
                 emitStatus("状态：重新扫描车辆…");
                 emitLog("直连重试失败，重新扫描");
-                reconnectAttempts = 0;
-                targetAddress = null;
-                startBle();
+                startBle(); // startBle() 会重置直连计数
             }
         }
     };
@@ -373,14 +375,17 @@ public class RideRecorderService extends Service {
         @Override
         public void onScanResult(int callbackType, ScanResult result) {
             BluetoothDevice d = result.getDevice();
-            if (d == null || d.getName() == null) return;
-            if (C2Protocol.TARGET_NAME.equals(d.getName()) && scanning) {
-                scanning = false;
-                if (scanner != null) { try { scanner.stopScan(scanCb); } catch (Exception ignored) {} }
-                targetAddress = d.getAddress();
-                emitLog("找到车辆 " + d.getName() + " [" + targetAddress + "]，连接中…");
-                connect(d);
-            }
+            if (d == null || !scanning) return;
+            String name = d.getName();
+            // 广播里经常不带设备名（名称要连上后才读得到）；已知 MAC 时直接按地址认车。
+            boolean known = targetAddress != null && targetAddress.equals(d.getAddress());
+            boolean named = C2Protocol.TARGET_NAME.equals(name);
+            if (!known && !named) return;
+            scanning = false;
+            if (scanner != null) { try { scanner.stopScan(scanCb); } catch (Exception ignored) {} }
+            targetAddress = d.getAddress();
+            emitLog("找到车辆 " + (name == null ? targetAddress : name) + " [" + targetAddress + "]，连接中…");
+            connect(d);
         }
     };
 
