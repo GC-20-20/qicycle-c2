@@ -1,33 +1,103 @@
-# 海外版 C2 / EC2 BLE 离线读取工具包
+# C2 Monitor — 海外版 QiCYCLE C2 / EC2 离线骑行记录 App
 
-目标：不登录骑记云端、不刷固件，在这台安卓测试手机上完成 **扫描 → 连接 → 状态读取**，看到速度和电量。
+[English](README.en.md) | 中文
 
-本目录只针对 **海外版 C2 / EC2、EC2-G、EC2_CAN、EC2_UART** 分支；不涉及 EF1 / R1 / T2。
+一个**纯离线、只读 BLE**的 Android 骑行记录应用，用于替代已停服的骑记 App 在本机完成：扫描连接车辆 → 读取速度/电量 → 本地记录骑行（BLE 速度 + GPS 轨迹）→ 历史/统计/导出。
 
-## 目录
+## 适用范围与边界
 
-| 路径 | 用途 |
-|---|---|
-| `c2-ble-tool.html` | 离线网页工具：计算只读查询命令的 CRC16/SLIP 帧，解析通知中的速度/电量。手机浏览器可直接打开。 |
-| `docs/ble-protocol.md` | 静态分析得到的 C2/EC2 协议事实、查询命令表、需要抓包确认的字节。 |
-| `docs/phone-runbook.md` | 手机端操作步骤（车不在旁边时先看这里准备）。 |
-| `src/verify_frames.py` | 生成/校验命令帧的 Python 脚本（无需手机）。 |
-| `tmp/` | 一次性分析产物，任务结束时清理。 |
+- **车型**：仅海外版 QiCYCLE C2 / EC2（含 EC2-G、EC2-CAN、EC2-UART 分支）。不支持 EF1 / R1 / T2。
+- **只读**：只订阅通知读取 `0x86` 状态帧，不发送任何车辆控制写入命令，不刷固件。
+- **离线**：Manifest 中**没有 `INTERNET` 权限**，不登录、不云端同步、无第三方运行库依赖。
+- **数据归属**：仅处理你自己合法拥有的车辆和本机数据。
+- **当前版本**：`v1.0-beta`（测试版，功能稳定后再发布稳定版）。详见 [docs/CHANGELOG.md](docs/CHANGELOG.md)。
 
-## 当前版本：v1.0-beta（测试版）
+## 功能
 
-功能仍在测试与稳定中，稳定后才推出正式版。本次功能点与验证记录见 [docs/CHANGELOG.md](docs/CHANGELOG.md)。
+- 自动扫描并连接名为 `C2` 的车辆，每约 2 秒读取一次状态：电量（`payload[2]`）、速度（`payload[3]/4` km/h）、脉冲原始值。
+- 实时页：速度、电量、本次里程、记录时长（秒级）、GPS 定位状态与坐标/精度、通知栏连接状态。
+- 记录状态机：手动开始/暂停/继续/结束；支持自动开始、自动暂停/恢复、自动结束、远离车辆结束、进程被杀恢复。
+- 速度来源严格为 BLE：GPS 仅用于轨迹绘制、远离检测与停稳辅助，不参与速度/里程积分。
+- 历史与统计：本地 SQLite 持久化、骑行详情、速度/电量双折线图（带时间轴）、离线轨迹示意与回放、统计页。
+- 设置页：自动记录总开关；规则阈值只读展示。
+- 导出：骑行总结页导出 CSV（采样数据）与 GPX 1.1（轨迹）为本地文件，经系统分享发送。
 
-## 当前状态：已完成
+自动记录规则（详见设置页）：
+- 自动开始：BLE 速度 ≥8 km/h 持续 10 秒（仅 BLE，不用 GPS）
+- 自动暂停/恢复：≤0.5 km/h 持续 15 秒暂停；>2 km/h 持续 5 秒恢复
+- 自动结束：停稳 ≤1 km/h 持续 2 分钟 → 先通知，10 秒无操作后结束
+- 远离车辆：≥80 米持续 45 秒，需 ≥5 个精度 ≤25 米的 GPS 点
+- 断连 20 秒自动结束记录；进程被杀后最后样本距今超过 60 秒则按最后样本结束
 
-- [x] 静态分析锁定 GATT UUID（C2/EC2 通知：`aa210001-…` / `aa210004-…`）。
-- [x] 静态分析锁定 CRC16 与 SLIP 算法，并用标准向量校验。
-- [x] 实车跑通 扫描 → 连接 → 状态读取，速度、电量与仪表一致（2026-11-29）。
-- [x] 速度 = 状态帧 `payload[3] / 4` km/h；电量 = `payload[2]`（89%，与仪表一致）。
-- [x] 打包为可直接安装的 `out/c2-monitor-debug.apk`，自动连接名为 `C2` 的车辆。
-- 实车协议细节见 `docs/ble-protocol.md` 第 5 节。
+## 目录结构
 
-## 安全边界
+```
+.
+├── app/
+│   ├── build.gradle.kts            # Android 应用构建配置（零第三方依赖）
+│   └── src/
+│       ├── main/
+│       │   ├── AndroidManifest.xml # 权限、服务、Activity；无 INTERNET
+│       │   ├── java/com/example/c2monitor/
+│       │   │   ├── C2Protocol.java / C2FrameParser.java  # SLIP + CRC16 + 0x86 解析
+│       │   │   ├── data/           # SQLite 契约、Helper、Repository
+│       │   │   ├── domain/         # 记录/自动识别/图表/轨迹纯函数
+│       │   │   ├── service/        # 前台服务：BLE + GPS + 1Hz 记录
+│       │   │   ├── ui/             # Activity、图表、导出、设置
+│       │   │   └── debug/          # 虚拟示例骑行
+│       │   └── res/                # 布局、drawable、values
+│       └── java_check/             # 纯 Java 回归检查（手动运行，见下）
+├── docs/
+│   ├── CHANGELOG.md                # 版本记录
+│   └── ble-protocol.md             # 静态分析得到的协议事实
+├── scripts/build.sh                # 首次构建自动下载 JDK17 + Android SDK
+├── build.gradle.kts / settings.gradle.kts
+└── README.md
+```
 
-- 只对自己合法拥有的车辆做 BLE 读取和只读查询。
-- 不写入任何 APK 中无法静态确认的控制命令；不刷固件；不改速度/功率参数。
+## 构建
+
+需要 JDK 17、Android SDK 34、Gradle 8.9。仓库内的 `scripts/build.sh` 可在首次构建时自动下载所需工具链（约数百 MB，需联网下载工具链；App 本身离线）。
+
+```bash
+./scripts/build.sh
+# 产物：out/c2-monitor-debug.apk
+```
+
+已有本地工具链时：
+
+```bash
+cmd //c "tools\build_env.bat assembleDebug --no-daemon"   # Windows
+cp app/build/outputs/apk/debug/app-debug.apk out/c2-monitor-debug.apk
+```
+
+## 安装与权限
+
+1. 安装 `out/c2-monitor-debug.apk`（允许未知来源安装）。
+2. 首次打开按提示授予：附近的设备（BLE 扫描/连接）、精确位置、通知。
+3. 部分国产 ROM 需额外开启自启动、后台运行与不受电池限制，以保证后台记录稳定。
+4. 打开车辆电源，App 会自动扫描连接名为 `C2` 的设备；连接成功后实时页显示速度与电量。
+
+## 回归检查
+
+`app/src/java_check/` 下是纯 Java 断言式检查（无 JUnit 依赖），编译后逐个运行，全部应输出 `ALL PASS`：
+
+```bash
+javac -encoding UTF-8 -cp app/build/intermediates/javac/debug/compileDebugJavaWithJavac/classes \
+  -d /tmp/c2check app/src/java_check/*.java
+for f in app/src/java_check/*Check.java; do
+  java -cp "/tmp/c2check:app/build/intermediates/javac/debug/compileDebugJavaWithJavac/classes" \
+    "$(basename "$f" .java)"
+done
+```
+
+## 已知限制
+
+- 仅支持广播名称为 `C2` 且使用文档所述 UUID 的车辆；固件不同的车辆需另行分析协议。
+- 速度只来自 BLE 状态帧；BLE 断连后实时速度显示 0，断连 20 秒结束记录。
+- GPS 轨迹为离线示意（无地图瓦片、无导航），精度受手机 GPS 与环境限制。
+- 当前为 Beta，长时间记录、后台保活行为请在自己的设备上充分验证。
+
+## 协议与安全
+
+协议事实（服务/特征 UUID、SLIP、CRC16、状态帧格式）见 [docs/ble-protocol.md](docs/ble-protocol.md)。本仓库不包含任何车辆写入命令、OTA、固件或云端登录代码。请仅对你合法拥有的车辆使用本软件。
