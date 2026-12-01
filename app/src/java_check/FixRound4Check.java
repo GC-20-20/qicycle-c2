@@ -28,7 +28,7 @@ public class FixRound4Check {
 
         // 2. GPS 采样质量：服务启动即定位，质量过滤 + 陈旧点不写入轨迹。
         check(svc.contains("startGps(); // 服务启动即开始定位"), "GPS active before recording");
-        check(svc.contains("trackFresh ? lastTrackLat : null"), "only filtered/fresh GPS written to samples");
+        check(svc.contains("trackFresh ? lastLat : null"), "any fresh GPS fix written to samples; strict filter only for track/away decisions");
         check(svc.contains("lastLat = lat;"), "all fixes kept for display regardless of accuracy");
         check(track.contains("TrackReplay.frames") && svc.contains("GpsStatus.trackAcceptable"),
                 "track uses filtered replay frames");

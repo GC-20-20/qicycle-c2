@@ -567,6 +567,8 @@ public class RideRecorderService extends Service {
             // 只用被质量过滤接受的轨迹点参与远离判定，避免同一个旧点反复累计。
             evaluateAwayVehicle(lat, lng, accuracy, now);
         }
+        // 样本坐标由 tick 写样本时读取 lastLat/lastLng（任意新鲜 fix），不在这里覆盖最新样本：
+        // 每次 fix 都覆盖会造成样本时间戳与坐标时刻错配，也会把低精度漂移点写进 GPX/CSV。
 
         if (gpsEma < 0) gpsEma = raw; else gpsEma = RideMath.ema(gpsEma, raw, 0.3);
         gpsSpeedKmh = gpsEma; // 仅作停稳判定与样本记录辅助，绝不作为速度来源
@@ -655,9 +657,11 @@ public class RideRecorderService extends Service {
 
             int bat = lastBattery >= 0 ? lastBattery : 0;
             int pul = lastPulse >= 0 ? lastPulse : 0;
-            boolean trackFresh = lastTrackFixMs > 0 && now - lastTrackFixMs <= 10000;
+            // 样本坐标用“任意新鲜 fix”（lastGpsFixMs），不要用严格轨迹过滤后的 lastTrackFixMs：
+            // 位移<3m 的点会被严格过滤丢掉，但它仍是真实定位，不该让样本坐标整列为空。
+            boolean trackFresh = lastGpsFixMs > 0 && now - lastGpsFixMs <= 10000;
             repo.addSample(activeRideId, now, speed, source,
-                    trackFresh ? lastTrackLat : null, trackFresh ? lastTrackLng : null,
+                    trackFresh ? lastLat : null, trackFresh ? lastLng : null,
                     trackFresh ? lastAccuracy : null, (float) (gpsSpeedKmh / 3.6),
                     bat, pul, moving);
 
