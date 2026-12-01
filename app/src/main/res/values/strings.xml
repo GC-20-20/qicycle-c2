@@ -192,4 +192,23 @@
     <string name="log_discover_failed">服务发现失败 status=%1$d</string>
     <string name="rule_disconnect">蓝牙断开：连续断连 %d 秒自动结束并保存当前记录</string>
     <string name="rule_source">速度来源：仅取车辆蓝牙速度；GPS 只用于轨迹与停稳/远离判定，不参与里程</string>
+    <string name="st_bind_scanning">状态：正在扫描附近的车辆…</string>
+    <string name="st_bind_select">状态：请选择要绑定的车辆</string>
+    <string name="st_bound">状态：已绑定车辆</string>
+    <string name="bind_title">选择要绑定的车辆</string>
+    <string name="bind_empty">未发现车辆。请确认车辆已上电、蓝牙已开启，然后重试。</string>
+    <string name="bind_rescan">重新扫描</string>
+    <string name="bind_cancel">取消</string>
+    <string name="bind_unbound_hint">尚未绑定车辆</string>
+    <string name="settings_binding">车辆绑定</string>
+    <string name="settings_bound_to">已绑定：%1$s</string>
+    <string name="settings_unbound">未绑定任何车辆</string>
+    <string name="btn_unbind">解绑</string>
+    <string name="unbind_title">解绑车辆</string>
+    <string name="unbind_message">解绑后将断开当前车辆，并重新进入扫描选择流程。确定解绑吗？</string>
+    <string name="unbind_positive">解绑</string>
+    <string name="unbind_cancel">取消</string>
+    <string name="btn_scan_bind">扫描绑定</string>
+    <string name="st_bind_cancelled">状态：已取消选择车辆</string>
+    <string name="st_bind_timeout">状态：所选车辆未返回数据，已取消绑定</string>
 </resources>

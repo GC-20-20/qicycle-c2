@@ -192,4 +192,23 @@
     <string name="log_discover_failed">Service discovery failed status=%1$d</string>
     <string name="rule_disconnect">Bluetooth loss: after %d s continuously disconnected, the ride ends and saves</string>
     <string name="rule_source">Speed source: bike BLE only; GPS is used for track and stop/leave detection, never for distance</string>
+    <string name="st_bind_scanning">Status: Scanning for nearby bikes…</string>
+    <string name="st_bind_select">Status: Select a bike to bind</string>
+    <string name="st_bound">Status: Bike bound</string>
+    <string name="bind_title">Select a bike to bind</string>
+    <string name="bind_empty">No bike found. Make sure the bike is powered on and Bluetooth is enabled, then retry.</string>
+    <string name="bind_rescan">Rescan</string>
+    <string name="bind_cancel">Cancel</string>
+    <string name="bind_unbound_hint">No bike bound yet</string>
+    <string name="settings_binding">Bike binding</string>
+    <string name="settings_bound_to">Bound to: %1$s</string>
+    <string name="settings_unbound">No bike bound</string>
+    <string name="btn_unbind">Unbind</string>
+    <string name="unbind_title">Unbind bike</string>
+    <string name="unbind_message">Unbinding disconnects the current bike and returns to the scan-and-select flow. Unbind now?</string>
+    <string name="unbind_positive">Unbind</string>
+    <string name="unbind_cancel">Cancel</string>
+    <string name="btn_scan_bind">Scan &amp; bind</string>
+    <string name="st_bind_cancelled">Status: Bike selection cancelled</string>
+    <string name="st_bind_timeout">Status: Selected bike sent no data; binding cancelled</string>
 </resources>

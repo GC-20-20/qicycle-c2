@@ -16,7 +16,7 @@ public class AutoRound8FixesCheck {
         String svc = src("app/src/main/java/com/example/c2monitor/service/RideRecorderService.java");
 
         // 1. 重复帧也刷新 BLE 新鲜时间。
-        check(svc.contains("if (parser.lastCrcValid()) lastFrameTime = now;"),
+        check(svc.contains("boolean crcValid = parser.lastCrcValid();") && svc.contains("if (crcValid) lastFrameTime = now;"),
                 "duplicate valid frames refresh BLE freshness");
 
         // 2. 自动恢复要求 >2km/h 持续 5 秒。

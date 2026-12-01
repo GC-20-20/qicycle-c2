@@ -75,6 +75,16 @@ public class RideRecorderService extends Service {
     public static final String ACTION_KEEP_RIDING = "com.example.c2monitor.KEEP_RIDING";
     public static final String ACTION_AUTO_SETTINGS_CHANGED = "com.example.c2monitor.AUTO_SETTINGS_CHANGED";
     public static final String ACTION_QUERY_STATE = "com.example.c2monitor.QUERY_STATE";
+    public static final String ACTION_BIND = "com.example.c2monitor.BIND";
+    public static final String ACTION_UNBIND = "com.example.c2monitor.UNBIND";
+    public static final String ACTION_RESCAN_BIND = "com.example.c2monitor.RESCAN_BIND";
+    public static final String ACTION_STOP_BIND_SCAN = "com.example.c2monitor.STOP_BIND_SCAN";
+    public static final String EXTRA_BIND_ADDRESS = "bind_address";
+    public static final String EXTRA_BIND_NAME = "bind_name";
+    public static final String EVENT_SCAN_RESULTS = "scan_results";
+    public static final String EXTRA_SCAN_NAMES = "scan_names";
+    public static final String EXTRA_SCAN_ADDRESSES = "scan_addresses";
+    public static final String EVENT_BOUND = "bound";
 
     private static final int NOTIF_ID = 1001;
     private static final int NOTIF_AUTO_CONFIRM = 1002;
@@ -87,10 +97,18 @@ public class RideRecorderService extends Service {
     private RideRepository repo;
 
     private BluetoothLeScanner scanner;
-    private BluetoothGatt gatt;
-    private BluetoothGatt connectAttemptGatt;
+    private volatile BluetoothGatt gatt;
+    private volatile BluetoothGatt connectAttemptGatt;
     private String targetAddress;
     private boolean scanning;
+    private boolean bindScanning;        // 未绑定：扫描并把候选车广播给界面供用户选择
+    private boolean bindCancelled;       // 用户主动取消选择，未显式重扫前不再自动扫描
+    private volatile String pendingBindAddress;   // 用户已选、等待收到数据后确认绑定
+    private volatile String pendingBindName;
+    private final java.util.LinkedHashMap<String, String> scanHits = new java.util.LinkedHashMap<>();
+    private final Runnable bindScanTimeout = this::onBindScanTimeout;
+    private final Runnable bindConfirmTimeout = this::onBindConfirmTimeout;
+    private final Runnable bleScanTimeout = this::onBleScanTimeout;
     private volatile boolean reconnecting; // 已排定重连/直连重试，通知栏据此显示“重连中”
     private volatile boolean deviceConnected;
 
@@ -149,7 +167,11 @@ public class RideRecorderService extends Service {
         startForeground(NOTIF_ID, buildNotification(lastNotificationText));
         recoverActiveRide();
         startGps(); // 服务启动即开始定位，不必等到开始记录
-        startBle();
+        // 已绑定则直连绑定地址；未绑定先扫描候选车让用户选择（除非用户上次已取消）。
+        targetAddress = com.example.c2monitor.data.DeviceBinding.getAddress(this);
+        bindCancelled = com.example.c2monitor.data.DeviceBinding.isScanCancelled(this);
+        if (targetAddress != null) startBle();
+        else if (!bindCancelled) startBindScan();
         main.postDelayed(new Runnable() {
             @Override public void run() {
                 checkDisconnectFinish();
@@ -195,6 +217,55 @@ public class RideRecorderService extends Service {
                 emitState();
                 emitConnection();
                 emitTelemetry();
+                emitBindingState();
+                // 未绑定：界面回来时确保扫描在进行、并把已有候选再广播一次（注册接收器前可能错过）。
+                // 待确认（已选车）期间不广播，避免又弹列表让用户改选。
+                if (!com.example.c2monitor.data.DeviceBinding.isBound(this) && !deviceConnected
+                        && !bindCancelled && pendingBindAddress == null) {
+                    if (scanHits.isEmpty() && !bindScanning) startBindScan();
+                    else if (!scanHits.isEmpty()) emitScanResults();
+                }
+                return START_STICKY; // 已显式处理，绝不落入兜底扫描
+            }
+            else if (ACTION_RESCAN_BIND.equals(a)) {
+                // 已绑定：重扫无意义，直接连回绑定地址（不破坏已绑定连接）。
+                if (com.example.c2monitor.data.DeviceBinding.isBound(this)) {
+                    targetAddress = com.example.c2monitor.data.DeviceBinding.getAddress(this);
+                    if (!deviceConnected) startBle();
+                    return START_STICKY;
+                }
+                abortPendingBind();
+                bindCancelled = false;
+                com.example.c2monitor.data.DeviceBinding.setScanCancelled(this, false);
+                startBindScan();
+                return START_STICKY;
+            }
+            else if (ACTION_STOP_BIND_SCAN.equals(a)) {
+                // 用户取消选择：停止扫描、中止在途连接，等下次显式重扫。
+                if (com.example.c2monitor.data.DeviceBinding.isBound(this)) return START_STICKY; // 已绑定无需停止
+                abortPendingBind();
+                main.removeCallbacks(bindScanTimeout);
+                main.removeCallbacks(reconnectRunnable);
+                scanning = false;
+                bindScanning = false;
+                bindCancelled = true;
+                com.example.c2monitor.data.DeviceBinding.setScanCancelled(this, true);
+                reconnecting = false;
+                if (scanner != null) { try { scanner.stopScan(scanCb); } catch (Exception ignored) {} }
+                emitStatus(lstr(R.string.st_bind_cancelled));
+                updateNotification();
+                return START_STICKY;
+            }
+            else if (ACTION_BIND.equals(a)) {
+                if (com.example.c2monitor.data.DeviceBinding.isBound(this)) return START_STICKY; // 已绑定忽略改绑
+                String addr = intent.getStringExtra(EXTRA_BIND_ADDRESS);
+                String name = intent.getStringExtra(EXTRA_BIND_NAME);
+                bindTo(addr, name);
+                return START_STICKY; // 正在连接待确认，绝不能兜底扫描把它清掉
+            }
+            else if (ACTION_UNBIND.equals(a)) {
+                unbindVehicle();
+                return START_STICKY;
             }
             else if (ACTION_AUTO_SETTINGS_CHANGED.equals(a)) {
                 autoRecordEnabled = repo.isAutoRecordEnabled();
@@ -206,7 +277,18 @@ public class RideRecorderService extends Service {
                     resetAway();
                     cancelConfirmNotification(); // 关掉总开关即撤销所有待执行的自动结束
                 }
+                return START_STICKY;
             }
+        }
+        // 仅在无 action 的启动（如授权后 startService）且确实没在扫描/连接/待确认时，补一次扫描。
+        if (!com.example.c2monitor.data.DeviceBinding.isBound(this)
+                && !deviceConnected && !scanning && !bindScanning
+                && pendingBindAddress == null && !bindCancelled && scanHits.isEmpty()) {
+            startBindScan();
+        } else if (!com.example.c2monitor.data.DeviceBinding.isBound(this)
+                && !deviceConnected && pendingBindAddress == null && !bindCancelled
+                && !scanHits.isEmpty()) {
+            emitScanResults(); // Activity 重建：有候选就补广播，不重扫
         }
         return START_STICKY;
     }
@@ -218,11 +300,18 @@ public class RideRecorderService extends Service {
     public void onDestroy() {
         isRunning = false;
         scanning = false;
+        bindScanning = false;
         if (scanner != null) { try { scanner.stopScan(scanCb); } catch (Exception ignored) {} }
         main.removeCallbacksAndMessages(null); // 停掉 1s 遥测循环与待执行的自动结束
         cancelConfirmNotification();
         stopGps();
-        if (gatt != null) { try { gatt.disconnect(); gatt.close(); } catch (Exception ignored) {} }
+        // 先把引用置空再关闭，让迟到的 GATT 回调因 g != gatt 被丢弃，不会重新排重连。
+        BluetoothGatt g = gatt;
+        gatt = null;
+        connectAttemptGatt = null;
+        targetAddress = null;
+        pendingBindAddress = null;
+        if (g != null) { try { g.disconnect(); g.close(); } catch (Exception ignored) {} }
         super.onDestroy();
     }
 
@@ -342,6 +431,9 @@ public class RideRecorderService extends Service {
     }
 
     private void startBle() {
+        main.removeCallbacks(bleScanTimeout);
+        main.removeCallbacks(bindScanTimeout);
+        main.removeCallbacks(bindConfirmTimeout);
         if (!hasBlePerms()) { emitStatus(lstr(R.string.st_wait_permission)); scheduleReconnect(10000); return; }
         BluetoothAdapter a = adapter();
         if (a == null || !a.isEnabled()) {
@@ -349,7 +441,9 @@ public class RideRecorderService extends Service {
             scheduleReconnect(10000); // 用户之后打开蓝牙时能自动重试
             return;
         }
+        if (scanner != null) { try { scanner.stopScan(scanCb); } catch (Exception ignored) {} }
         scanning = true;
+        bindScanning = false;
         reconnecting = false; // 已转为扫描态，通知栏显示“扫描中”而非“重连中”
         // 进入新扫描时清掉旧的直连计数，避免上一次失败的次数把本次扫描带进死循环。
         reconnectAttempts = 0;
@@ -357,16 +451,18 @@ public class RideRecorderService extends Service {
         if (scanner == null) { scanning = false; emitStatus(lstr(R.string.st_scan_unavailable)); scheduleReconnect(10000); return; }
         emitStatus(lstr(R.string.st_scanning));
         scanner.startScan(scanCb);
-        main.postDelayed(() -> {
-            // 只有仍在扫描时才处理：已找到设备并开始连接时，这个旧回调不能来捣乱。
-            if (scanning) {
-                scanning = false;
-                if (scanner != null) { try { scanner.stopScan(scanCb); } catch (Exception ignored) {} }
-                // 扫描超时后状态必须回到“等待重试”，否则界面会一直停在“扫描中…”。
-                emitStatus(lstr(R.string.st_no_vehicle_retry));
-                if (!deviceConnected) scheduleReconnect(15000);
-            }
-        }, 15000);
+        main.postDelayed(bleScanTimeout, 15000);
+    }
+
+    private void onBleScanTimeout() {
+        // 只有仍在“已绑定扫描”时才处理：已找到设备或已切到绑定扫描时，这个旧回调不能来捣乱。
+        if (scanning && !bindScanning) {
+            scanning = false;
+            if (scanner != null) { try { scanner.stopScan(scanCb); } catch (Exception ignored) {} }
+            // 扫描超时后状态必须回到“等待重试”，否则界面会一直停在“扫描中…”。
+            emitStatus(lstr(R.string.st_no_vehicle_retry));
+            if (!deviceConnected) scheduleReconnect(15000);
+        }
     }
 
     private void scheduleReconnect(long delayMs) {
@@ -379,6 +475,11 @@ public class RideRecorderService extends Service {
     private final Runnable reconnectRunnable = new Runnable() {
         @Override public void run() {
             if (deviceConnected) return;
+            // 未绑定：不进直连重连循环；用户已取消则保持静默，等显式重扫。
+            if (com.example.c2monitor.data.DeviceBinding.getAddress(RideRecorderService.this) == null) {
+                if (!bindCancelled) startBindScan();
+                return;
+            }
             if (!hasBlePerms()) { scheduleReconnect(10000); return; }
             BluetoothAdapter a = adapter();
             if (a == null || !a.isEnabled()) {
@@ -420,19 +521,214 @@ public class RideRecorderService extends Service {
         @Override
         public void onScanResult(int callbackType, ScanResult result) {
             BluetoothDevice d = result.getDevice();
-            if (d == null || !scanning) return;
+            if (d == null) return;
+            // 广播里设备名常在 ScanRecord 里，d.getName() 往往为 null；两者都取。
             String name = d.getName();
-            // 广播里经常不带设备名（名称要连上后才读得到）；已知 MAC 时直接按地址认车。
-            boolean known = targetAddress != null && targetAddress.equals(d.getAddress());
-            boolean named = C2Protocol.TARGET_NAME.equals(name);
-            if (!known && !named) return;
+            if (name == null && result.getScanRecord() != null) name = result.getScanRecord().getDeviceName();
+            String addr = d.getAddress();
+
+            // 未绑定：只收集“像 C2 的车”，广播给界面让用户选择，不自动连接。
+            if (bindScanning) {
+                boolean looksC2 = name != null
+                        && (name.equals(C2Protocol.TARGET_NAME) || name.toUpperCase(java.util.Locale.US).contains("C2")
+                        || name.toUpperCase(java.util.Locale.US).contains("EC2"));
+                if (!looksC2) return;
+                String display = name == null ? addr : name;
+                String prev = scanHits.put(addr, display);
+                if (prev == null || !prev.equals(display)) emitScanResults();
+                return;
+            }
+
+            // 已绑定：只连接绑定地址，绝不按名字连到别的车。
+            if (!scanning || targetAddress == null) return;
+            if (!targetAddress.equals(addr)) return;
             scanning = false;
             if (scanner != null) { try { scanner.stopScan(scanCb); } catch (Exception ignored) {} }
-            targetAddress = d.getAddress();
             emitLog(lstr(R.string.log_found_bike, name == null ? targetAddress : name, targetAddress));
             connect(d);
         }
+
+        @Override
+        public void onScanFailed(int errorCode) {
+            // 扫描被系统拒绝（过于频繁/资源不足等）：复位状态。
+            scanning = false;
+            bindScanning = false;
+            main.removeCallbacks(bindScanTimeout);
+            if (scanner != null) { try { scanner.stopScan(scanCb); } catch (Exception ignored) {} }
+            if (com.example.c2monitor.data.DeviceBinding.isBound(RideRecorderService.this)) {
+                scheduleReconnect(10000); // 已绑定：别让车永久失联
+            } else if (pendingBindAddress == null && !bindCancelled) {
+                emitStatus(lstr(R.string.st_no_vehicle_retry));
+                emitScanResults();
+            }
+        }
     };
+
+    /** 未绑定流程：扫描候选车并广播列表，等待用户选择。 */
+    private void startBindScan() {
+        if (deviceConnected) return;
+        // 已绑定却误入绑定扫描：自愈回绑定连接，避免把 targetAddress 清空后永远连不上。
+        String bound = com.example.c2monitor.data.DeviceBinding.getAddress(this);
+        if (bound != null) { targetAddress = bound; startBle(); return; }
+        main.removeCallbacks(bindScanTimeout);
+        main.removeCallbacks(bindConfirmTimeout);
+        main.removeCallbacks(bleScanTimeout);
+        main.removeCallbacks(reconnectRunnable); // 避免旧重连把本次扫描撞成 ALREADY_STARTED
+        pendingBindAddress = null;
+        pendingBindName = null;
+        reconnecting = false;
+        // 先停掉可能仍在跑的旧扫描：同一个 scanCb 重复 startScan 会被系统拒绝。
+        if (scanner != null) { try { scanner.stopScan(scanCb); } catch (Exception ignored) {} }
+        scanning = false;
+        bindScanning = false;
+        if (!hasBlePerms()) { emitStatus(lstr(R.string.st_wait_permission)); scheduleReconnect(10000); return; }
+        BluetoothAdapter a = adapter();
+        if (a == null || !a.isEnabled()) { emitStatus(lstr(R.string.st_bt_off)); scheduleReconnect(10000); return; }
+        scanning = true;
+        bindScanning = true;
+        scanHits.clear();
+        scanner = a.getBluetoothLeScanner();
+        if (scanner == null) { scanning = false; bindScanning = false; emitStatus(lstr(R.string.st_scan_unavailable)); return; }
+        emitStatus(lstr(R.string.st_bind_scanning));
+        try { scanner.startScan(scanCb); } catch (Exception ignored) {}
+        // 20 秒扫描窗口，期间发现候选就实时广播；结束后若仍无选择则提示可重扫。
+        main.postDelayed(bindScanTimeout, 20000);
+    }
+
+    /** 中止“已选车、待确认”的在途连接：清定时器、清 pending、断开 GATT、清地址。 */
+    private void abortPendingBind() {
+        main.removeCallbacks(bindConfirmTimeout);
+        main.removeCallbacks(connectTimeoutRunnable);
+        pendingBindAddress = null;
+        pendingBindName = null;
+        if (gatt != null) { try { gatt.disconnect(); gatt.close(); } catch (Exception ignored) {} }
+        gatt = null;
+        connectAttemptGatt = null;
+        deviceConnected = false;
+        targetAddress = null;
+    }
+
+    private void onBindScanTimeout() {
+        if (bindScanning && scanning) {
+            scanning = false;
+            bindScanning = false;
+            if (scanner != null) { try { scanner.stopScan(scanCb); } catch (Exception ignored) {} }
+            if (scanHits.isEmpty()) {
+                emitStatus(lstr(R.string.st_no_vehicle_retry));
+                emitScanResults(); // 空列表触发界面“未发现车辆”提示
+            } else {
+                emitStatus(lstr(R.string.st_bind_select));
+                emitScanResults();
+            }
+        }
+    }
+
+    /** 用户选择某台车：停止扫描，连接该地址，收到第一帧数据后确认绑定。 */
+    private void bindTo(String address, String name) {
+        if (address == null || address.isEmpty()) return;
+        main.removeCallbacks(bindScanTimeout);
+        main.removeCallbacks(bindConfirmTimeout);
+        BluetoothAdapter a = adapter();
+        if (a == null) { startBindScan(); return; }
+        if (scanner != null) { try { scanner.stopScan(scanCb); } catch (Exception ignored) {} }
+        scanning = false;
+        bindScanning = false;
+        scanHits.clear(); // 选定后不再保留候选，避免 QUERY_STATE 又弹列表
+        pendingBindAddress = address;
+        pendingBindName = name;
+        targetAddress = address;
+        try { connect(a.getRemoteDevice(address)); }
+        catch (Exception e) {
+            emitLog(lstr(R.string.log_reconnect_failed, e.getMessage()));
+            pendingBindAddress = null; pendingBindName = null; targetAddress = null;
+            startBindScan();
+            return;
+        }
+        // 绑定确认超时：连上但 15 秒内收不到任何状态帧，视为选错设备，断开并回到扫描。
+        main.postDelayed(bindConfirmTimeout, 15000);
+    }
+
+    /** 在主线程确认绑定：收到首帧有效数据即持久化，并取消确认超时。 */
+    private void confirmBindingIfPending() {
+        String addr = pendingBindAddress;
+        if (addr == null) return;
+        if (!addr.equals(targetAddress)) return;
+        com.example.c2monitor.data.DeviceBinding.bind(this, addr, pendingBindName);
+        com.example.c2monitor.data.DeviceBinding.setScanCancelled(this, false);
+        bindCancelled = false;
+        pendingBindAddress = null;
+        pendingBindName = null;
+        main.removeCallbacks(bindConfirmTimeout);
+        emitBindingState();
+        emitStatus(lstr(R.string.st_bound));
+    }
+
+    private void onBindConfirmTimeout() {
+        if (pendingBindAddress == null) return; // 已确认或已取消
+        pendingBindAddress = null;
+        pendingBindName = null;
+        try { if (gatt != null) { gatt.disconnect(); gatt.close(); } } catch (Exception ignored) {}
+        gatt = null;
+        connectAttemptGatt = null;
+        deviceConnected = false;
+        targetAddress = null;
+        emitConnection();
+        emitStatus(lstr(R.string.st_bind_timeout));
+        startBindScan();
+    }
+
+    /** 解绑：清除绑定地址，断开并回到扫描选择流程。 */
+    private void unbindVehicle() {
+        // 骑行中解绑（含手动暂停）：一律收尾，避免僵尸记录或把下一台车的数据混入同一段。
+        if (state != RecordingState.IDLE) {
+            finishRecording("MANUAL"); // 用户主动解绑，记为手动结束
+        }
+        com.example.c2monitor.data.DeviceBinding.unbind(this);
+        main.removeCallbacks(reconnectRunnable);
+        main.removeCallbacks(connectTimeoutRunnable);
+        main.removeCallbacks(bindScanTimeout);
+        main.removeCallbacks(bindConfirmTimeout);
+        main.removeCallbacks(bleScanTimeout);
+        try { if (gatt != null) { gatt.disconnect(); gatt.close(); } } catch (Exception ignored) {}
+        gatt = null;
+        connectAttemptGatt = null;
+        deviceConnected = false;
+        disconnectedSinceMs = 0;
+        disconnectGraceUntilMs = 0;
+        targetAddress = null;
+        pendingBindAddress = null;
+        pendingBindName = null;
+        scanning = false;
+        bindScanning = false;
+        bindCancelled = false;
+        reconnecting = false;
+        reconnectAttempts = 0;
+        // 清掉上一辆车的运行态，避免解绑后仍显示旧速度/电量或提前触发自动开始。
+        lastFrameTime = 0; lastSpeed = 0; lastSource = "NONE";
+        lastBattery = -1; lastPulse = -1; gpsEma = -1;
+        lastAutoSpeedMs = 0; autoStartHeldMs = 0;
+        emitConnection();
+        emitTelemetry(); // 让实时页速度/电量归零，不残留上一辆车的数据
+        emitBindingState();
+        startBindScan();
+    }
+
+    private void emitScanResults() {
+        Intent i = new Intent(ACTION_TELEMETRY);
+        i.putExtra(EXTRA_EVENT, EVENT_SCAN_RESULTS);
+        i.putStringArrayListExtra(EXTRA_SCAN_NAMES, new java.util.ArrayList<>(scanHits.values()));
+        i.putStringArrayListExtra(EXTRA_SCAN_ADDRESSES, new java.util.ArrayList<>(scanHits.keySet()));
+        sendBroadcast(i);
+    }
+
+    private void emitBindingState() {
+        Intent i = new Intent(ACTION_TELEMETRY);
+        i.putExtra(EXTRA_EVENT, EVENT_BOUND);
+        String addr = com.example.c2monitor.data.DeviceBinding.getAddress(this);
+        i.putExtra(EXTRA_BIND_ADDRESS, addr == null ? "" : addr);
+        i.putExtra(EXTRA_BIND_NAME, com.example.c2monitor.data.DeviceBinding.getName(this));
+        sendBroadcast(i);
+    }
 
     private void connect(BluetoothDevice device) {
         emitStatus(lstr(R.string.st_connecting));
@@ -486,6 +782,7 @@ public class RideRecorderService extends Service {
 
         @Override
         public void onServicesDiscovered(BluetoothGatt g, int status) {
+            if (g != gatt) return; // 旧连接的迟到回调不得影响当前连接
             if (status != BluetoothGatt.GATT_SUCCESS) { emitLog(lstr(R.string.log_discover_failed, status)); return; }
             BluetoothGattService svc = g.getService(UUID.fromString(C2Protocol.SERVICE_UUID));
             if (svc == null) { emitStatus(lstr(R.string.st_service_mismatch)); return; }
@@ -503,6 +800,7 @@ public class RideRecorderService extends Service {
 
         @Override
         public void onCharacteristicChanged(BluetoothGatt g, BluetoothGattCharacteristic c) {
+            if (g != gatt) return; // 旧连接的迟到帧不得触发绑定确认/遥测
             byte[] v = c.getValue();
             if (v != null) onFrame(v);
         }
@@ -514,7 +812,13 @@ public class RideRecorderService extends Service {
         // 否则静止时会被误判为 BLE 失联并切到 GPS 漂移速度。
         byte[] decoded = C2Protocol.slipDecode(raw);
         C2StatusFrame f = parser.parseDecoded(decoded, now);
-        if (parser.lastCrcValid()) lastFrameTime = now; // 复用 parser 的 CRC 结果，只算一次
+        boolean crcValid = parser.lastCrcValid();
+        if (crcValid) lastFrameTime = now; // 复用 parser 的 CRC 结果，只算一次
+        // 用户选中的车首次回有效 0x86 帧：切到主线程确认绑定（与超时定时器同线程，避免竞态）。
+        // 用 crcValid 而非 f != null，静止车重复帧也能确认。
+        if (crcValid && pendingBindAddress != null) {
+            main.post(this::confirmBindingIfPending);
+        }
         if (f == null) return;
         lastBattery = f.batteryPct;
         lastPulse = f.pulseRaw;

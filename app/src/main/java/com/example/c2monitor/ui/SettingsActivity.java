@@ -45,6 +45,51 @@ public class SettingsActivity extends Activity {
             }
         });
         bindLanguageButtons();
+        bindBindingRow();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        bindBindingRow(); // 绑定可能在本页打开期间变化（选车确认），回来时刷新
+    }
+
+    private void bindBindingRow() {
+        android.widget.TextView tv = findViewById(R.id.tvBinding);
+        Button btn = findViewById(R.id.btnUnbind);
+        String addr = com.example.c2monitor.data.DeviceBinding.getAddress(this);
+        if (addr == null) {
+            tv.setText(R.string.settings_unbound);
+            btn.setEnabled(true);
+            btn.setText(R.string.btn_scan_bind);
+            // 未绑定时的持久入口：回到扫描选择（解决取消后无处重扫的问题）。
+            btn.setOnClickListener(v -> {
+                if (com.example.c2monitor.service.RideRecorderService.isRunning) {
+                    startService(new Intent(this, com.example.c2monitor.service.RideRecorderService.class)
+                            .setAction(com.example.c2monitor.service.RideRecorderService.ACTION_RESCAN_BIND));
+                }
+                finish();
+            });
+        } else {
+            btn.setText(R.string.btn_unbind);
+            String name = com.example.c2monitor.data.DeviceBinding.getName(this);
+            tv.setText(getString(R.string.settings_bound_to, name != null && !name.isEmpty() ? name : addr));
+            btn.setEnabled(true);
+            btn.setOnClickListener(v -> new android.app.AlertDialog.Builder(this)
+                    .setTitle(R.string.unbind_title)
+                    .setMessage(R.string.unbind_message)
+                    .setPositiveButton(R.string.unbind_positive, (d, w) -> {
+                        com.example.c2monitor.data.DeviceBinding.unbind(this);
+                        // 通知运行中的服务解绑并回到扫描流程；未运行则下次启动自然进入扫描。
+                        if (com.example.c2monitor.service.RideRecorderService.isRunning) {
+                            startService(new Intent(this, com.example.c2monitor.service.RideRecorderService.class)
+                                    .setAction(com.example.c2monitor.service.RideRecorderService.ACTION_UNBIND));
+                        }
+                        bindBindingRow();
+                    })
+                    .setNegativeButton(R.string.unbind_cancel, null)
+                    .show());
+        }
     }
 
     private void bindLanguageButtons() {

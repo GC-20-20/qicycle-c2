@@ -111,9 +111,87 @@ public class MainActivity extends Activity {
                     tvExtra.setText(getString(R.string.live_extra_fmt, getString(R.string.label_pulse_raw),
                             (pulse >= 0 ? pulse : "--"), getString(R.string.label_avg_speed), avg));
                     break;
+                case RideRecorderService.EVENT_SCAN_RESULTS:
+                    showBindDialog(
+                            intent.getStringArrayListExtra(RideRecorderService.EXTRA_SCAN_NAMES),
+                            intent.getStringArrayListExtra(RideRecorderService.EXTRA_SCAN_ADDRESSES));
+                    break;
+                case RideRecorderService.EVENT_BOUND:
+                    String boundAddr = intent.getStringExtra(RideRecorderService.EXTRA_BIND_ADDRESS);
+                    if (boundAddr != null && !boundAddr.isEmpty()) dismissBindDialog();
+                    break;
             }
         }
     };
+
+    private android.app.AlertDialog bindDialog;
+    private String bindDialogSignature; // 当前对话框内容的签名，列表变化时重建
+
+    /** 未绑定时展示候选车辆，用户点选后请求绑定。 */
+    private void showBindDialog(java.util.ArrayList<String> names, java.util.ArrayList<String> addresses) {
+        if (com.example.c2monitor.data.DeviceBinding.isBound(this)) { dismissBindDialog(); return; }
+        // 用户已主动取消选择：忽略在途的扫描结果，直到显式重扫。
+        if (com.example.c2monitor.data.DeviceBinding.isScanCancelled(this)) return;
+        boolean empty = names == null || addresses == null || names.isEmpty()
+                || names.size() != addresses.size();
+        if (empty) {
+            // 空结果要能覆盖已有的列表对话框，避免残留已不存在的候选。
+            if (bindDialog != null && !"empty".equals(bindDialogSignature)) dismissBindDialog();
+            if (bindDialog == null) {
+                bindDialogSignature = "empty";
+                final android.app.AlertDialog[] holder = new android.app.AlertDialog[1];
+                holder[0] = new android.app.AlertDialog.Builder(this)
+                        .setTitle(R.string.bind_title)
+                        .setMessage(R.string.bind_empty)
+                        .setPositiveButton(R.string.bind_rescan, (d, w) -> {
+                            if (bindDialog == holder[0]) { bindDialog = null; bindDialogSignature = null; }
+                            startServiceAction(RideRecorderService.ACTION_RESCAN_BIND);
+                        })
+                        .setNegativeButton(R.string.bind_cancel, (d, w) -> cancelBind())
+                        .setOnCancelListener(d -> cancelBind())
+                        .setOnDismissListener(d -> { if (bindDialog == d) { bindDialog = null; bindDialogSignature = null; } })
+                        .show();
+                bindDialog = holder[0];
+            }
+            return;
+        }
+        String sig = names.toString() + "|" + addresses.toString();
+        // 候选列表有变化才重建，避免同内容重复弹/闪烁。
+        if (bindDialog != null && sig.equals(bindDialogSignature)) return;
+        dismissBindDialog();
+        bindDialogSignature = sig;
+        String[] items = new String[names.size()];
+        for (int i = 0; i < names.size(); i++) items[i] = names.get(i) + "\n" + addresses.get(i);
+        final android.app.AlertDialog[] holder = new android.app.AlertDialog[1];
+        holder[0] = new android.app.AlertDialog.Builder(this)
+                .setTitle(R.string.bind_title)
+                .setItems(items, (d, which) -> {
+                    if (bindDialog == holder[0]) { bindDialog = null; bindDialogSignature = null; }
+                    Intent bind = new Intent(this, RideRecorderService.class)
+                            .setAction(RideRecorderService.ACTION_BIND)
+                            .putExtra(RideRecorderService.EXTRA_BIND_ADDRESS, addresses.get(which))
+                            .putExtra(RideRecorderService.EXTRA_BIND_NAME, names.get(which));
+                    startService(bind);
+                })
+                .setPositiveButton(R.string.bind_rescan, (d, w) -> {
+                    if (bindDialog == holder[0]) { bindDialog = null; bindDialogSignature = null; }
+                    startServiceAction(RideRecorderService.ACTION_RESCAN_BIND);
+                })
+                .setNegativeButton(R.string.bind_cancel, (d, w) -> cancelBind())
+                .setOnCancelListener(d -> cancelBind())
+                .setOnDismissListener(d -> { if (bindDialog == d) { bindDialog = null; bindDialogSignature = null; } })
+                .show();
+        bindDialog = holder[0];
+    }
+
+    private void cancelBind() {
+        bindDialog = null; bindDialogSignature = null;
+        startServiceAction(RideRecorderService.ACTION_STOP_BIND_SCAN);
+    }
+
+    private void dismissBindDialog() {
+        if (bindDialog != null) { try { bindDialog.dismiss(); } catch (Exception ignored) {} bindDialog = null; bindDialogSignature = null; }
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -203,6 +281,7 @@ public class MainActivity extends Activity {
     protected void onPause() {
         timer.removeCallbacks(timerTick);
         unregisterReceiver(telemetry);
+        dismissBindDialog(); // 离开页面时关闭候选对话框，避免窗口泄漏；回来时 QUERY_STATE 会重新触发
         super.onPause();
     }
 

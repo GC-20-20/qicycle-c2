@@ -33,7 +33,7 @@ public class AutoRound7FixesCheck {
                 "activity queries state whenever permissions allow");
 
         // 5. 扫描超时不再干扰已找到设备的重连；连接前关闭旧 GATT。
-        check(svc.contains("if (scanning) {"), "scan timeout only acts when still scanning");
+        check(svc.contains("if (scanning && !bindScanning) {"), "scan timeout only acts when still scanning, never during bind scan");
         check(svc.contains("connectAttemptGatt"), "connect watchdog tracks its own attempt");
         check(svc.contains("if (gatt != null) { try { gatt.close(); }"),
                 "new connect closes the previous GATT");
