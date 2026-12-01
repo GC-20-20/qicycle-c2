@@ -9,7 +9,7 @@ public class AutoRound10FixesCheck {
         System.out.println("PASS: " + name);
     }
     private static String src(String p) throws Exception {
-        return new String(Files.readAllBytes(Paths.get(p)), StandardCharsets.UTF_8);
+        return new String(Files.readAllBytes(Paths.get(p)), StandardCharsets.UTF_8).replace("\r\n", "\n");
     }
 
     public static void main(String[] args) throws Exception {
@@ -30,7 +30,7 @@ public class AutoRound10FixesCheck {
                 "auto-resume requires BLE connection");
 
         // 4. 通知“继续骑行”要求 BLE 连接。
-        check(svc.contains("keepRidingAfterAutoStop() {") && svc.contains("未连接 C2，无法继续"),
+        check(svc.contains("keepRidingAfterAutoStop() {") && svc.contains("R.string.st_not_connected_resume"),
                 "keep-riding requires BLE connection");
 
         // 5. 打开开关不再给已断连的骑行武装 20 秒倒计时。

@@ -1,5 +1,7 @@
 package com.example.c2monitor.ui;
 
+import com.example.c2monitor.R;
+
 import java.util.List;
 import java.util.Locale;
 
@@ -27,6 +29,17 @@ public final class RideViewData {
         String start = "AUTO".equals(o) ? "自动开启" : ("MANUAL".equals(o) ? "手动开始" : "开始方式未知");
         String end = "AUTO".equals(e) ? "自动关闭" : ("MANUAL".equals(e) ? "手动关闭" : "结束方式未知");
         return start + " · " + end;
+    }
+
+    /** 本地化版本。 */
+    public static String triggerLabel(android.content.Context c, String origin, String endReason) {
+        String o = com.example.c2monitor.data.RideRepository.normalizeReason(origin);
+        String e = com.example.c2monitor.data.RideRepository.normalizeReason(endReason);
+        int startId = "AUTO".equals(o) ? R.string.trigger_auto_start
+                : ("MANUAL".equals(o) ? R.string.trigger_manual_start : R.string.trigger_unknown_start);
+        int endId = "AUTO".equals(e) ? R.string.trigger_auto_end
+                : ("MANUAL".equals(e) ? R.string.trigger_manual_end : R.string.trigger_unknown_end);
+        return c.getString(R.string.trigger_format, c.getString(startId), c.getString(endId));
     }
 
     public static final class Point {

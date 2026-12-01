@@ -11,7 +11,7 @@ public class EndReasonCheck {
         System.out.println("PASS: " + name);
     }
     private static String src(String p) throws Exception {
-        return new String(Files.readAllBytes(Paths.get(p)), StandardCharsets.UTF_8);
+        return new String(Files.readAllBytes(Paths.get(p)), StandardCharsets.UTF_8).replace("\r\n", "\n");
     }
 
     public static void main(String[] args) throws Exception {
@@ -65,8 +65,8 @@ public class EndReasonCheck {
         // 4. UI 展示触发原因。
         String main = src("app/src/main/java/com/example/c2monitor/MainActivity.java");
         String summary = src("app/src/main/java/com/example/c2monitor/ui/RideSummaryActivity.java");
-        check(main.contains("triggerLabel(r.origin, r.endReason)"), "history card shows trigger reason");
-        check(summary.contains("triggerLabel(d.origin, d.endReason)"), "summary page shows trigger reason");
+        check(main.contains("triggerLabel(this, r.origin, r.endReason)"), "history card shows trigger reason");
+        check(summary.contains("triggerLabel(this, d.origin, d.endReason)"), "summary page shows trigger reason");
 
         System.out.println("ALL PASS");
     }

@@ -1,6 +1,7 @@
 package com.example.c2monitor.ui;
 
 import android.app.Activity;
+import android.content.Context;
 import android.os.Bundle;
 import android.os.Handler;
 import android.widget.Button;
@@ -17,6 +18,10 @@ import java.util.Locale;
 
 /** 骑行总结：双折线图 + 带方向/回放的离线轨迹示意。 */
 public class RideSummaryActivity extends Activity {
+    @Override protected void attachBaseContext(Context base) {
+        super.attachBaseContext(LocaleManager.attach(base));
+    }
+
     private RideRepository repo;
     private final Handler replayHandler = new Handler();
     private final Runnable replayTick = new Runnable() {
@@ -28,8 +33,7 @@ public class RideSummaryActivity extends Activity {
                     Math.max(0, Math.round(progress * (track.frameCount() - 1))));
             track.setReplayIndex(idx);
             TrackReplay.Frame f = track.frameAt(idx);
-            if (f != null) replayInfo.setText(String.format(Locale.US,
-                    "回放：速度 %.1f km/h ｜ 电量 %d%%", f.speedKmh, f.batteryPct));
+            if (f != null) replayInfo.setText(getString(R.string.replay_info, f.speedKmh, f.batteryPct));
             if (progress >= 1f) { stopReplay(); return; }
             replayHandler.postDelayed(this, 60);
         }
@@ -54,13 +58,13 @@ public class RideSummaryActivity extends Activity {
         if (d == null) { finish(); return; }
 
         ((TextView) findViewById(R.id.tvDate)).setText(new Date(d.startMs).toLocaleString()
-                + "\n" + RideViewData.triggerLabel(d.origin, d.endReason));
+                + "\n" + RideViewData.triggerLabel(this, d.origin, d.endReason));
         ((TextView) findViewById(R.id.tvDistance)).setText(RideViewData.formatDistance(d.distanceM));
-        ((TextView) findViewById(R.id.tvMoving)).setText("移动时长\n" + RideViewData.formatDuration(d.movingMs));
-        ((TextView) findViewById(R.id.tvElapsed)).setText("记录时长\n" + RideViewData.formatDuration(d.elapsedMs));
-        ((TextView) findViewById(R.id.tvAvgMoving)).setText(String.format(Locale.US, "移动均速\n%.1f km/h", d.avgMovingKmh));
-        ((TextView) findViewById(R.id.tvAvgElapsed)).setText(String.format(Locale.US, "经过均速\n%.1f km/h", d.avgSpeedKmh));
-        ((TextView) findViewById(R.id.tvMax)).setText(String.format(Locale.US, "最高速度：%.1f km/h  |  数据来源：%s", d.maxSpeedKmh, d.source));
+        ((TextView) findViewById(R.id.tvMoving)).setText(getString(R.string.summary_moving, RideViewData.formatDuration(d.movingMs)));
+        ((TextView) findViewById(R.id.tvElapsed)).setText(getString(R.string.summary_elapsed, RideViewData.formatDuration(d.elapsedMs)));
+        ((TextView) findViewById(R.id.tvAvgMoving)).setText(getString(R.string.summary_avg_moving, d.avgMovingKmh));
+        ((TextView) findViewById(R.id.tvAvgElapsed)).setText(getString(R.string.summary_avg_elapsed, d.avgSpeedKmh));
+        ((TextView) findViewById(R.id.tvMax)).setText(getString(R.string.summary_max, d.maxSpeedKmh, d.source));
 
         List<RideRepository.ChartPoint> points = repo.getChartPoints(id);
         List<Double> speed = new ArrayList<>(), battery = new ArrayList<>();
@@ -93,7 +97,7 @@ public class RideSummaryActivity extends Activity {
                 replayStartMs = now;
             }
             replaySpeed = next;
-            btnSpeed.setText(String.format(Locale.US, "倍速 %.0f×", replaySpeed));
+            btnSpeed.setText(getString(R.string.btn_replay_speed_fmt, replaySpeed));
         });
 
         findViewById(R.id.btnExportCsv).setOnClickListener(v -> RideExporter.exportCsv(this, repo, id));
@@ -108,14 +112,14 @@ public class RideSummaryActivity extends Activity {
 
     private void startReplay() {
         if (track == null || track.frameCount() < 2) {
-            replayInfo.setText("回放：无足够轨迹点");
+            replayInfo.setText(R.string.replay_no_points);
             return;
         }
         playing = true;
         replayStartMs = System.currentTimeMillis();
         replayAnchorMs = replayStartMs;
         replayAnchorElapsed = 0;
-        btnReplay.setText("暂停回放");
+        btnReplay.setText(R.string.btn_replay_pause);
         replayHandler.removeCallbacks(replayTick);
         replayHandler.post(replayTick);
     }
@@ -123,8 +127,8 @@ public class RideSummaryActivity extends Activity {
     private void stopReplay() {
         playing = false;
         replayHandler.removeCallbacks(replayTick);
-        btnReplay.setText("重新播放");
-        replayInfo.setText("回放：已结束");
+        btnReplay.setText(R.string.btn_replay_restart);
+        replayInfo.setText(R.string.replay_finished);
     }
 
     @Override

@@ -4,6 +4,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 
+import com.example.c2monitor.R;
 import com.example.c2monitor.data.RideRepository;
 
 import java.io.File;
@@ -22,7 +23,7 @@ public final class RideExporter {
     public static void exportCsv(Context context, RideRepository repo, long rideId) {
         List<RideRepository.CsvSample> samples = repo.getCsvSamples(rideId);
         if (samples.isEmpty()) {
-            android.widget.Toast.makeText(context, "该骑行没有采样数据", android.widget.Toast.LENGTH_SHORT).show();
+            android.widget.Toast.makeText(context, context.getString(R.string.export_no_samples), android.widget.Toast.LENGTH_SHORT).show();
             return;
         }
         List<CsvWriter.Row> rows = new ArrayList<>();
@@ -54,12 +55,12 @@ public final class RideExporter {
             intent.setType(mime);
             intent.putExtra(Intent.EXTRA_STREAM, uri);
             intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            context.startActivity(Intent.createChooser(intent, "分享 " + fileName));
+            context.startActivity(Intent.createChooser(intent, context.getString(R.string.export_share, fileName)));
             android.widget.Toast.makeText(context,
-                    "已生成文件：" + file.getAbsolutePath(), android.widget.Toast.LENGTH_SHORT).show();
+                    context.getString(R.string.export_saved, file.getAbsolutePath()), android.widget.Toast.LENGTH_SHORT).show();
         } catch (Exception e) {
             android.widget.Toast.makeText(context,
-                    "导出失败：" + e.getMessage(), android.widget.Toast.LENGTH_SHORT).show();
+                    context.getString(R.string.export_failed, e.getMessage()), android.widget.Toast.LENGTH_SHORT).show();
         }
     }
 }

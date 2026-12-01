@@ -13,7 +13,7 @@ public class ChartAndStatusCheck {
         System.out.println("PASS: " + name);
     }
     private static String src(String p) throws Exception {
-        return new String(Files.readAllBytes(Paths.get(p)), StandardCharsets.UTF_8);
+        return new String(Files.readAllBytes(Paths.get(p)), StandardCharsets.UTF_8).replace("\r\n", "\n");
     }
 
     public static void main(String[] args) throws Exception {
@@ -65,8 +65,8 @@ public class ChartAndStatusCheck {
         check(summary.contains("chart.setDual(speed, battery, times)"),
                 "summary feeds sample timestamps to chart");
         check(svc.contains("NotificationStatus.label("), "notification uses Chinese connection-aware status");
-        check(svc.contains("label(\n                state.name(), deviceConnected, scanning, reconnecting)"),
-                "notification passes reconnecting state");
+        check(svc.contains("lc, state.name(), deviceConnected, scanning, reconnecting"),
+                "notification passes reconnecting state with locale-aware context");
         check(svc.contains("private volatile boolean reconnecting")
                         && svc.contains("reconnecting = false; // 已转为扫描态"),
                 "service tracks and clears reconnecting flag");

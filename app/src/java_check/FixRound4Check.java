@@ -9,7 +9,7 @@ public class FixRound4Check {
         System.out.println("PASS: " + name);
     }
     private static String src(String p) throws Exception {
-        return new String(Files.readAllBytes(Paths.get(p)), StandardCharsets.UTF_8);
+        return new String(Files.readAllBytes(Paths.get(p)), StandardCharsets.UTF_8).replace("\r\n", "\n");
     }
 
     public static void main(String[] args) throws Exception {
@@ -20,9 +20,9 @@ public class FixRound4Check {
         String track = src("app/src/main/java/com/example/c2monitor/ui/TrackSketchView.java");
 
         // 1. 经过时长 -> 记录时长；实时页骑行时长 -> 记录时长。
-        check(summary.contains("记录时长\\n"), "summary elapsed label renamed to 记录时长");
+        check(summary.contains("R.string.summary_elapsed"), "summary elapsed label uses string resource");
         check(!summary.contains("经过时长"), "summary has no 经过时长 label");
-        check(main.contains("记录时长\\n"), "live timer label renamed to 记录时长");
+        check(main.contains("R.string.time_label"), "live timer label uses string resource");
         check(!main.contains("骑行时长"), "live page has no 骑行时长 label");
         check(strings.contains("记录时长"), "string resources renamed");
 

@@ -8,6 +8,8 @@ import android.graphics.Path;
 import android.util.AttributeSet;
 import android.view.View;
 
+import com.example.c2monitor.R;
+
 import java.util.List;
 import java.util.Locale;
 
@@ -154,7 +156,7 @@ public class ChartView extends View {
         float mx = leftPad + maxIdx * step;
         float my = topPad + plotH - (float) (values.get(maxIdx) / niceMax) * plotH;
         canvas.drawCircle(mx, my, 7f, dot);
-        String mtxt = "峰值 " + formatVal(values.get(maxIdx)) + " " + unit;
+        String mtxt = getContext().getString(R.string.chart_peak, values.get(maxIdx));
         float mtw = label.measureText(mtxt);
         canvas.drawText(mtxt, Math.max(4f, Math.min(w - mtw - 4f, mx - mtw / 2f)),
                 Math.max(20f, my - 14f), label);
@@ -175,8 +177,8 @@ public class ChartView extends View {
             canvas.drawText(String.format(Locale.US, "%d%%", 100 - i * 50), w - rightPad + 6f, y + 8f, batLabel);
         }
         // 图例。
-        canvas.drawText("■ 速度", leftPad, 22f, label);
-        canvas.drawText("■ 电量", leftPad + 130f, 22f, batLabel);
+        canvas.drawText(getContext().getString(R.string.chart_legend_speed), leftPad, 22f, label);
+        canvas.drawText(getContext().getString(R.string.chart_legend_battery), leftPad + 130f, 22f, batLabel);
 
         int n = Math.min(values.size(), battery.size());
         if (n < 1) return;
@@ -236,7 +238,7 @@ public class ChartView extends View {
         // 峰值标注落在真实数据点上，平滑后曲线也经过该点。
         canvas.drawCircle(scratchXs[peakIdx], scratchYs[peakIdx], 7f, dot);
         drawAnnotation(canvas, w, scratchXs[peakIdx], scratchYs[peakIdx] - 16f,
-                com.example.c2monitor.domain.ChartAnnotations.peakSpeedText(values), label);
+                com.example.c2monitor.domain.ChartAnnotations.peakSpeedText(getContext(), values), label);
         // 电量起止标注只画在有效点上，且用真实的首/末有效电量值。
         int firstValid = -1, lastValid = -1;
         for (int i = 0; i < n; i++) if (!Float.isNaN(scratchBy[i])) { if (firstValid < 0) firstValid = i; lastValid = i; }
@@ -245,13 +247,13 @@ public class ChartView extends View {
             int i = firstValid;
             canvas.drawCircle(scratchXs[i], scratchBy[i], 7f, batLine);
             drawAnnotation(canvas, w, scratchXs[i], scratchBy[i] - 14f,
-                    com.example.c2monitor.domain.ChartAnnotations.batteryText("电量", battery.get(i).intValue()), batLabel);
+                    com.example.c2monitor.domain.ChartAnnotations.batteryText(getContext().getString(R.string.chart_battery_single), battery.get(i).intValue()), batLabel);
         } else {
             for (int i : new int[]{firstValid, lastValid}) {
                 if (i < 0 || Float.isNaN(scratchBy[i])) continue;
                 canvas.drawCircle(scratchXs[i], scratchBy[i], 7f, batLine);
                 String txt = com.example.c2monitor.domain.ChartAnnotations.batteryText(
-                        i == firstValid ? "起始电量" : "结束电量", battery.get(i).intValue());
+                        getContext().getString(i == firstValid ? R.string.chart_battery_start : R.string.chart_battery_end), battery.get(i).intValue());
                 drawAnnotation(canvas, w, scratchXs[i], scratchBy[i] + (i == firstValid ? 34f : -14f), txt, batLabel);
             }
         }
@@ -278,8 +280,8 @@ public class ChartView extends View {
         for (double m : com.example.c2monitor.domain.ChartTimeAxis.minuteTicks(span, maxTicks)) {
             float x = com.example.c2monitor.domain.ChartTimeAxis.xForMinute(m, totalMin, x0, width);
             canvas.drawLine(x, axisY - 6f, x, axisY - 2f, timeAxis);
-            String txt = m >= 10 ? String.format(Locale.US, "%.0f分", m)
-                    : String.format(Locale.US, "%.1f分", m);
+            String txt = m >= 10 ? getContext().getString(R.string.chart_minute_short, m)
+                    : getContext().getString(R.string.chart_minute, m);
             float tw = timeAxis.measureText(txt);
             float tx = Math.max(2f, Math.min(w - tw - 2f, x - tw / 2f));
             canvas.drawText(txt, tx, axisY + 14f, timeAxis);
@@ -330,7 +332,7 @@ public class ChartView extends View {
     }
 
     private void drawEmpty(Canvas canvas, int w, int h) {
-        String txt = "暂无数据";
+        String txt = getContext().getString(R.string.chart_empty);
         float tw = label.measureText(txt);
         canvas.drawText(txt, (w - tw) / 2f, h / 2f, label);
     }

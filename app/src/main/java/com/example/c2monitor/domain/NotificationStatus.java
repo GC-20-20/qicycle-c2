@@ -7,18 +7,11 @@ package com.example.c2monitor.domain;
 public final class NotificationStatus {
     private NotificationStatus() {}
 
-    /** 兼容旧调用：不区分重连中。 */
+    /** 兼容旧调用：纯中文，不区分重连中（供回归检查使用）。 */
     public static String label(String stateName, boolean connected, boolean scanning) {
         return label(stateName, connected, scanning, false);
     }
 
-    /**
-     * @param stateName    RecordingState.name()
-     * @param connected    蓝牙是否连接
-     * @param scanning     是否正在扫描
-     * @param reconnecting 是否正在直连重试/等待重连
-     * @return 通知栏状态短句
-     */
     public static String label(String stateName, boolean connected, boolean scanning, boolean reconnecting) {
         String phase;
         if ("RECORDING".equals(stateName)) phase = "记录中";
@@ -32,5 +25,23 @@ public final class NotificationStatus {
         else conn = "未连接 C2";
 
         return phase + " · " + conn;
+    }
+
+    /** 本地化版本：从 strings.xml 取文案。 */
+    public static String label(android.content.Context c, String stateName, boolean connected,
+                               boolean scanning, boolean reconnecting) {
+        int phaseId;
+        if ("RECORDING".equals(stateName)) phaseId = com.example.c2monitor.R.string.notif_phase_recording;
+        else if ("PAUSED".equals(stateName)) phaseId = com.example.c2monitor.R.string.notif_phase_paused;
+        else phaseId = com.example.c2monitor.R.string.notif_phase_idle;
+
+        int connId;
+        if (connected) connId = com.example.c2monitor.R.string.notif_conn_connected;
+        else if (scanning) connId = com.example.c2monitor.R.string.notif_conn_scanning;
+        else if (reconnecting) connId = com.example.c2monitor.R.string.notif_conn_reconnecting;
+        else connId = com.example.c2monitor.R.string.notif_conn_disconnected;
+
+        return c.getString(com.example.c2monitor.R.string.trigger_format,
+                c.getString(phaseId), c.getString(connId));
     }
 }

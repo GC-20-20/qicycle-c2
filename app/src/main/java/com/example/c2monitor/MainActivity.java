@@ -30,6 +30,10 @@ import java.util.Locale;
 
 /** 三 Tab 壳：实时页通过广播接收服务遥测；历史页读取本地数据库。 */
 public class MainActivity extends Activity {
+    @Override protected void attachBaseContext(Context base) {
+        super.attachBaseContext(com.example.c2monitor.ui.LocaleManager.attach(base));
+    }
+
     private FrameLayout tabContainer;
     private View liveView, historyView, statsView;
     private TextView tvStatus, tvBattery, tvSpeed, tvTrip, tvTime, tvExtra, tvGps, tvHistoryEmpty, tvStatsEmpty;
@@ -45,8 +49,9 @@ public class MainActivity extends Activity {
     private final Runnable timerTick = new Runnable() {
         @Override public void run() {
             if (recording && !paused && activeRideStartMs > 0) {
-                tvTime.setText("记录时长\n" + com.example.c2monitor.ui.RideViewData.formatDuration(
-                        System.currentTimeMillis() - activeRideStartMs));
+                tvTime.setText(getString(R.string.live_time, getString(R.string.time_label),
+                        com.example.c2monitor.ui.RideViewData.formatDuration(
+                                System.currentTimeMillis() - activeRideStartMs)));
             }
             timer.postDelayed(this, 1000);
         }
@@ -83,11 +88,12 @@ public class MainActivity extends Activity {
                     double trip = intent.getDoubleExtra(RideRecorderService.EXTRA_TRIP, 0);
                     int pulse = intent.getIntExtra(RideRecorderService.EXTRA_PULSE, -1);
                     double avg = intent.getDoubleExtra(RideRecorderService.EXTRA_AVG, 0);
-                    if (battery >= 0) tvBattery.setText("电量\n" + battery + "%");
-                    tvSpeed.setText("速度\n" + String.format(Locale.US, "%.1f", speed) + " km/h");
-                    tvTrip.setText("本次里程\n" + String.format(Locale.US, "%.2f", trip) + " km");
+                    if (battery >= 0) tvBattery.setText(getString(R.string.live_battery, getString(R.string.battery_label), battery));
+                    tvSpeed.setText(getString(R.string.live_speed, getString(R.string.speed_label), speed));
+                    tvTrip.setText(getString(R.string.live_trip, getString(R.string.trip_label), trip));
                     long elapsedMs = intent.getLongExtra(RideRecorderService.EXTRA_ELAPSED, 0);
-                    tvTime.setText("记录时长\n" + com.example.c2monitor.ui.RideViewData.formatDuration(elapsedMs));
+                    tvTime.setText(getString(R.string.live_time, getString(R.string.time_label),
+                            com.example.c2monitor.ui.RideViewData.formatDuration(elapsedMs)));
                     // 前台恢复或自动开始后，用服务端时长校准本地计时起点。
                     if (recording && elapsedMs > 0) {
                         activeRideStartMs = System.currentTimeMillis() - elapsedMs;
@@ -99,11 +105,11 @@ public class MainActivity extends Activity {
                         double lng = intent.getDoubleExtra(RideRecorderService.EXTRA_GPS_LNG, 0);
                         float acc = intent.getFloatExtra(RideRecorderService.EXTRA_GPS_ACCURACY, -1f);
                         long age = intent.getLongExtra(RideRecorderService.EXTRA_GPS_AGE, -1L);
-                        gpsText = com.example.c2monitor.domain.GpsStatus.displayFresh(lat, lng, acc, age);
-                    } else gpsText = com.example.c2monitor.domain.GpsStatus.displayFresh(null, null, -1f, -1L);
+                        gpsText = com.example.c2monitor.domain.GpsStatus.displayFresh(MainActivity.this, lat, lng, acc, age);
+                    } else gpsText = com.example.c2monitor.domain.GpsStatus.displayFresh(MainActivity.this, null, null, -1f, -1L);
                     tvGps.setText(gpsText);
-                    tvExtra.setText("脉冲原始值：" + (pulse >= 0 ? pulse : "--")
-                            + "  |  平均速度：" + String.format(Locale.US, "%.1f", avg) + " km/h");
+                    tvExtra.setText(getString(R.string.live_extra_fmt, getString(R.string.label_pulse_raw),
+                            (pulse >= 0 ? pulse : "--"), getString(R.string.label_avg_speed), avg));
                     break;
             }
         }
@@ -158,7 +164,7 @@ public class MainActivity extends Activity {
                 paused = false;
                 updateRecordButton();
             } else {
-                toast("当前没有正在进行的骑行");
+                toast(getString(R.string.no_active_ride));
             }
         });
 
@@ -208,7 +214,7 @@ public class MainActivity extends Activity {
     private void onRecordClick() {
         if (!recording) {
             if (!hasPerms()) { requestPerms(); return; }
-            if (!deviceConnected) { toast("请先连接 C2 车辆后再开始记录"); return; }
+            if (!deviceConnected) { toast(getString(R.string.need_connect_to_record)); return; }
             startServiceAction(RideRecorderService.ACTION_START);
             recording = true;
             updateRecordButton();
@@ -222,9 +228,9 @@ public class MainActivity extends Activity {
     private void updateRecordButton() {
         String text;
         // 未连接也显示“开始记录”；点击时再提示先连接，不再让按钮长期显示等待状态。
-        if (!recording) text = "开始记录";
-        else if (paused) text = "继续记录";
-        else text = "暂停记录";
+        if (!recording) text = getString(R.string.btn_record);
+        else if (paused) text = getString(R.string.btn_record_resume);
+        else text = getString(R.string.btn_record_pause);
         if (!text.equals(btnRecord.getText().toString())) {
             btnRecord.setText(text);
             Animation pulse = new AlphaAnimation(0.55f, 1f);
@@ -252,7 +258,7 @@ public class MainActivity extends Activity {
                     r.distanceM / 1000,
                     com.example.c2monitor.ui.RideViewData.formatDuration(r.elapsedMs),
                     r.avgMovingKmh,
-                    com.example.c2monitor.ui.RideViewData.triggerLabel(r.origin, r.endReason)));
+                    com.example.c2monitor.ui.RideViewData.triggerLabel(this, r.origin, r.endReason)));
             b.setTextSize(13);
             LinearLayout.LayoutParams bParams = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
             bParams.setMargins(0, 0, 8, 0);
@@ -264,7 +270,7 @@ public class MainActivity extends Activity {
             });
             top.addView(b);
             Button del = new Button(this);
-            del.setText("删除");
+            del.setText(R.string.delete);
             del.setTextSize(12);
             del.setMinWidth(0);
             del.setMinimumWidth(0);
@@ -273,14 +279,14 @@ public class MainActivity extends Activity {
                     LinearLayout.LayoutParams.WRAP_CONTENT);
             del.setLayoutParams(dParams);
             del.setOnClickListener(v -> new android.app.AlertDialog.Builder(this)
-                    .setTitle("删除骑行记录")
-                    .setMessage("删除后无法恢复，确定删除这次骑行吗？")
-                    .setPositiveButton("删除", (dlg, w) -> {
+                    .setTitle(R.string.delete_title)
+                    .setMessage(R.string.delete_message)
+                    .setPositiveButton(R.string.delete_positive, (dlg, w) -> {
                         repo.deleteRide(id);
-                        toast("已删除该骑行记录");
+                        toast(getString(R.string.deleted_toast));
                         refreshHistory();
                     })
-                    .setNegativeButton("取消", null)
+                    .setNegativeButton(R.string.delete_cancel, null)
                     .show());
             top.addView(del);
             card.addView(top);
@@ -295,7 +301,7 @@ public class MainActivity extends Activity {
     }
 
     private void generateDemoRide() {
-        if (recording) { toast("请先结束当前真实骑行，再生成示例"); return; }
+        if (recording) { toast(getString(R.string.demo_need_finish)); return; }
         com.example.c2monitor.debug.DebugRide.Sample[] samples =
                 com.example.c2monitor.debug.DebugRide.samples();
         long startMs = System.currentTimeMillis() - samples.length * 1000L;
@@ -320,7 +326,7 @@ public class MainActivity extends Activity {
                 distKm * 3_600_000.0 / movingMs, max, "MANUAL", "MANUAL");
         repo.attachSamplesToRide(-1, id);
         refreshHistory();
-        toast("已生成示例骑行");
+        toast(getString(R.string.demo_created));
         Intent i = new Intent(this, com.example.c2monitor.ui.RideSummaryActivity.class);
         i.putExtra("ride_id", id);
         startActivity(i);
@@ -335,10 +341,9 @@ public class MainActivity extends Activity {
     private void refreshStats() {
         List<RideRepository.RideSummary> rides = repo.listRides();
         ((TextView) statsView.findViewById(R.id.tvStatsTotal)).setText(
-                String.format(Locale.US, "累计里程\n%.2f km", repo.totalDistanceM() / 1000));
-        ((TextView) statsView.findViewById(R.id.tvStatsRides)).setText("骑行次数\n" + rides.size());
-        ((TextView) statsView.findViewById(R.id.tvStatsBest)).setText(String.format(Locale.US, "单次最长\n%.2f km",
-                repo.maxDistanceM() / 1000));
+                getString(R.string.stats_total_fmt, repo.totalDistanceM() / 1000));
+        ((TextView) statsView.findViewById(R.id.tvStatsRides)).setText(getString(R.string.stats_rides_fmt, rides.size()));
+        ((TextView) statsView.findViewById(R.id.tvStatsBest)).setText(getString(R.string.stats_best_fmt, repo.maxDistanceM() / 1000));
         tvStatsEmpty.setVisibility(rides.isEmpty() ? View.VISIBLE : View.GONE);
         com.example.c2monitor.ui.ChartView chart = statsView.findViewById(R.id.statsChart);
         chart.setUnit("km");
@@ -387,8 +392,8 @@ public class MainActivity extends Activity {
         if (req == 1) {
             if (hasPerms()) startService();
             else {
-                tvStatus.setText("状态：权限未授予，请在系统设置中允许附近的设备、位置和通知");
-                toast("权限未授予，无法扫描 BLE");
+                tvStatus.setText(R.string.perm_denied_status);
+                toast(getString(R.string.perm_denied_toast));
             }
         }
     }

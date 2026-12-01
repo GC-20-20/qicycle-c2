@@ -9,7 +9,7 @@ public class ReplayUiCheck {
         System.out.println("PASS: " + name);
     }
     private static String src(String p) throws Exception {
-        return new String(Files.readAllBytes(Paths.get(p)), StandardCharsets.UTF_8);
+        return new String(Files.readAllBytes(Paths.get(p)), StandardCharsets.UTF_8).replace("\r\n", "\n");
     }
 
     public static void main(String[] args) throws Exception {
@@ -28,7 +28,7 @@ public class ReplayUiCheck {
         check(summary.contains("f.speedKmh") && summary.contains("f.batteryPct"),
                 "replay shows speed and battery from frame");
         check(summary.contains("speeds = {1f, 4f, 16f}"), "three replay speeds available");
-        check(xml.contains("速度与电量曲线"), "chart title mentions both series");
+        check(xml.contains("@string/summary_chart_title"), "chart title mentions both series");
         check(chart.contains("setDual") && chart.contains("batLine"), "chart draws dual series");
         check(repo.contains("getChartPoints"), "repository supplies speed+battery series");
         System.out.println("ALL PASS");

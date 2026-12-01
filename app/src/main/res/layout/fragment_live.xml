@@ -10,7 +10,7 @@
 
     <TextView
         android:id="@+id/tvStatus"
-        android:text="状态：未连接"
+        android:text="@string/status_disconnected"
         android:textSize="14sp"
         android:textColor="@color/text_secondary"
         android:layout_width="match_parent"
@@ -76,7 +76,7 @@
 
     <TextView
         android:id="@+id/tvGps"
-        android:text="GPS：等待定位…"
+        android:text="@string/gps_waiting"
         android:textSize="12sp"
         android:textColor="@color/text_secondary"
         android:layout_marginTop="@dimen/spacing_sm"
@@ -102,7 +102,7 @@
         android:layout_height="wrap_content" />
 
     <Button android:id="@+id/btnFinish"
-        android:text="结束并保存"
+        android:text="@string/btn_finish"
         android:textSize="12sp"
         android:minHeight="@dimen/touch_target"
         android:layout_width="match_parent"

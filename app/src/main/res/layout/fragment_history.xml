@@ -4,7 +4,7 @@
     android:padding="@dimen/spacing_lg"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
-    <TextView android:text="历史记录"
+    <TextView android:text="@string/history_title"
         android:textSize="20sp" android:textStyle="bold" android:textColor="@color/text_primary"
         android:layout_width="wrap_content" android:layout_height="wrap_content" />
     <ScrollView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
@@ -13,13 +13,13 @@
             android:layout_width="match_parent" android:layout_height="wrap_content" />
     </ScrollView>
     <Button android:id="@+id/btnDemoRide"
-        android:text="生成示例骑行（调试）"
+        android:text="@string/btn_demo_ride"
         android:textSize="12sp"
         android:layout_marginTop="@dimen/spacing_sm"
         android:layout_width="match_parent"
         android:layout_height="wrap_content" />
     <TextView android:id="@+id/tvHistoryEmpty"
-        android:text="还没有骑行记录。完成一次骑行后，记录会保存在本机。"
+        android:text="@string/history_empty"
         android:textSize="13sp" android:textColor="@color/text_secondary"
         android:gravity="center" android:layout_marginTop="@dimen/spacing_md"
         android:layout_width="match_parent" android:layout_height="wrap_content" />

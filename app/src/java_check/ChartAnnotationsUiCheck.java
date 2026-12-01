@@ -9,14 +9,14 @@ public class ChartAnnotationsUiCheck {
         System.out.println("PASS: " + name);
     }
     private static String src(String p) throws Exception {
-        return new String(Files.readAllBytes(Paths.get(p)), StandardCharsets.UTF_8);
+        return new String(Files.readAllBytes(Paths.get(p)), StandardCharsets.UTF_8).replace("\r\n", "\n");
     }
 
     public static void main(String[] args) throws Exception {
         String chart = src("app/src/main/java/com/example/c2monitor/ui/ChartView.java");
-        check(chart.contains("peakSpeedText(values)"), "chart draws peak speed annotation");
-        check(chart.contains("\"起始电量\""), "chart draws start battery annotation");
-        check(chart.contains("\"结束电量\""), "chart draws end battery annotation");
+        check(chart.contains("peakSpeedText(getContext(), values)"), "chart draws localized peak speed annotation");
+        check(chart.contains("R.string.chart_battery_start"), "chart draws start battery annotation");
+        check(chart.contains("R.string.chart_battery_end"), "chart draws end battery annotation");
         check(chart.contains("scratchXs[peakIdx]") && chart.contains("scratchYs[peakIdx]"),
                 "peak marked at actual maximum index on smoothed path");
         check(chart.contains("firstValid") && chart.contains("lastValid"),

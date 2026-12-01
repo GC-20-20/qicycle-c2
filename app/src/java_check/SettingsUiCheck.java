@@ -9,7 +9,7 @@ public class SettingsUiCheck {
         System.out.println("PASS: " + name);
     }
     private static String src(String p) throws Exception {
-        return new String(Files.readAllBytes(Paths.get(p)), StandardCharsets.UTF_8);
+        return new String(Files.readAllBytes(Paths.get(p)), StandardCharsets.UTF_8).replace("\r\n", "\n");
     }
 
     public static void main(String[] args) throws Exception {
@@ -35,7 +35,11 @@ public class SettingsUiCheck {
                 "threshold rows have ids for runtime binding");
         check(settings.contains("AutoRideLogic.AUTO_START_KMH") && settings.contains("AutoRideLogic.AUTO_STOP_MS"),
                 "threshold text generated from AutoRideLogic constants");
-        check(xml.contains("1.0-beta"), "beta version shown");
+        String strings = new String(java.nio.file.Files.readAllBytes(
+                java.nio.file.Paths.get("app/src/main/res/values/strings.xml")),
+                java.nio.charset.StandardCharsets.UTF_8);
+        check(strings.contains("1.0-beta") && strings.contains("settings_about_text"),
+                "beta version shown via localized string resource");
         check(settings.contains("isAutoRecordEnabled") && settings.contains("setAutoRecordEnabled"),
                 "settings reads and writes auto-record toggle");
         check(repo.contains("isAutoRecordEnabled"), "toggle persisted via repository");

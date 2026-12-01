@@ -9,7 +9,7 @@ public class AutoRound6FixesCheck {
         System.out.println("PASS: " + name);
     }
     private static String src(String p) throws Exception {
-        return new String(Files.readAllBytes(Paths.get(p)), StandardCharsets.UTF_8);
+        return new String(Files.readAllBytes(Paths.get(p)), StandardCharsets.UTF_8).replace("\r\n", "\n");
     }
 
     public static void main(String[] args) throws Exception {
@@ -64,7 +64,7 @@ public class AutoRound6FixesCheck {
 
         // 11. 按钮不再显示等待连接文案。
         check(!main.contains("等待连接 C2"), "record button never shows waiting-for-connection");
-        check(main.contains("if (!recording) text = \"开始记录\";"),
+        check(main.contains("if (!recording) text = getString(R.string.btn_record);"),
                 "record button always says start when idle");
 
         System.out.println("ALL PASS");

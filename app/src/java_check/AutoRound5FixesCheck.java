@@ -11,7 +11,7 @@ public class AutoRound5FixesCheck {
         System.out.println("PASS: " + name);
     }
     private static String src(String p) throws Exception {
-        return new String(Files.readAllBytes(Paths.get(p)), StandardCharsets.UTF_8);
+        return new String(Files.readAllBytes(Paths.get(p)), StandardCharsets.UTF_8).replace("\r\n", "\n");
     }
 
     public static void main(String[] args) throws Exception {
@@ -21,7 +21,9 @@ public class AutoRound5FixesCheck {
 
         // 1. 删除二次确认。
         check(main.contains("AlertDialog"), "history delete uses a confirmation dialog");
-        check(main.contains("删除后无法恢复"), "confirmation explains irreversibility");
+        String strings = src("app/src/main/res/values/strings.xml");
+        check(strings.contains("delete_message") && strings.contains("删除后无法恢复"),
+                "confirmation explains irreversibility");
 
         // 2. 断连 20 秒自动结束。
         check(AutoRideLogic.DISCONNECT_FINISH_MS == 20_000, "disconnect finish threshold 20s");
@@ -36,8 +38,8 @@ public class AutoRound5FixesCheck {
         check(svc.contains("scheduleReconnect"), "reconnect is scheduled with retries");
         check(svc.contains("reconnectAttempts"), "repeated failures tracked");
         check(svc.contains("startBle()"), "falls back to rescanning");
-        check(svc.contains("连接超时"), "timeout is logged");
-        check(svc.contains("重新扫描"), "rescan fallback is visible");
+        check(svc.contains("log_connect_timeout"), "timeout is logged");
+        check(svc.contains("log_direct_failed") || svc.contains("st_rescan"), "rescan fallback is visible");
 
         System.out.println("ALL PASS");
     }

@@ -7,6 +7,8 @@ import android.graphics.Paint;
 import android.util.AttributeSet;
 import android.view.View;
 
+import com.example.c2monitor.R;
+
 import com.example.c2monitor.data.RideRepository;
 import com.example.c2monitor.domain.TrackReplay;
 
@@ -78,7 +80,7 @@ public class TrackSketchView extends View {
         int w = getWidth(), h = getHeight();
         canvas.drawRect(0, 0, w, h, bg);
         if (frames.size() < 2) {
-            String txt = frames.isEmpty() ? "本次骑行没有 GPS 轨迹" : "GPS 点不足，无法绘制路线";
+            String txt = getContext().getString(frames.isEmpty() ? R.string.track_no_gps : R.string.track_not_enough);
             float tw = hint.measureText(txt);
             canvas.drawText(txt, (w - tw) / 2f, h / 2f, hint);
             return;

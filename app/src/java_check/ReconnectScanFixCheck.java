@@ -9,7 +9,7 @@ public class ReconnectScanFixCheck {
         System.out.println("PASS: " + name);
     }
     private static String src(String p) throws Exception {
-        return new String(Files.readAllBytes(Paths.get(p)), StandardCharsets.UTF_8);
+        return new String(Files.readAllBytes(Paths.get(p)), StandardCharsets.UTF_8).replace("\r\n", "\n");
     }
 
     public static void main(String[] args) throws Exception {
@@ -25,7 +25,7 @@ public class ReconnectScanFixCheck {
                 "no early-return on missing advertised name");
 
         // 2. 扫描超时必须复位 UI 状态，不能一直显示“扫描中…”。
-        check(svc.contains("emitStatus(\"状态：未发现车辆，15 秒后重试\");"),
+        check(svc.contains("emitStatus(lstr(R.string.st_no_vehicle_retry))"),
                 "scan timeout reports real state instead of leaving 扫描中");
         check(svc.contains("if (!deviceConnected) scheduleReconnect(15000);"),
                 "scan timeout still schedules next attempt");

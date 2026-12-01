@@ -9,7 +9,7 @@ public class UiPhase2Check {
         System.out.println("PASS: " + name);
     }
     private static String src(String p) throws Exception {
-        return new String(Files.readAllBytes(Paths.get(p)), StandardCharsets.UTF_8);
+        return new String(Files.readAllBytes(Paths.get(p)), StandardCharsets.UTF_8).replace("\r\n", "\n");
     }
 
     public static void main(String[] args) throws Exception {
@@ -21,21 +21,21 @@ public class UiPhase2Check {
 
         // 1. 图表数值标注 + 峰值；统计页使用 km 单位。
         check(chart.contains("canvas.drawText"), "chart draws value labels");
-        check(chart.contains("峰值"), "chart annotates peak value");
+        check(chart.contains("R.string.chart_peak"), "chart annotates peak value");
         check(chart.contains("label.measureText"), "chart measures label widths");
         check(summary.contains("chart.setDual") || summary.contains("chart.setValues"),
                 "summary feeds speed curve (dual-series chart)");
         check(main.contains("chart.setUnit(\"km\")"), "stats chart unit is km");
 
         // 2. 轨迹无 GPS 时给出文字提示，而非空白。
-        check(track.contains("本次骑行没有 GPS 轨迹"), "track shows no-GPS hint");
-        check(track.contains("GPS 点不足"), "track shows insufficient-points hint");
+        check(track.contains("R.string.track_no_gps"), "track shows no-GPS hint");
+        check(track.contains("R.string.track_not_enough"), "track shows insufficient-points hint");
         check(summary.contains("track.setTrack"), "summary still feeds track sketch");
 
         // 3. 统计页改成卡片布局。
         int cards = stats.split("@drawable/bg_card", -1).length - 1;
         check(cards >= 3, "stats layout uses at least 3 cards");
-        check(main.contains("\"骑行次数\\n\" + rides.size()"), "stats ride count is multiline");
+        check(main.contains("R.string.stats_rides_fmt, rides.size()"), "stats ride count is multiline");
 
         // 4. 三页左右滑动 + 淡入动画。
         check(main.contains("GestureDetector"), "main uses gesture detector");
