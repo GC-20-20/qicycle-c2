@@ -100,8 +100,11 @@ public class SettingsActivity extends Activity {
                 AutoRideLogic.CONFIRM_WINDOW_MS / 1000));
         ((android.widget.TextView) findViewById(R.id.tvRuleAway)).setText(getString(R.string.rule_away,
                 AutoRideLogic.AWAY_METERS, AutoRideLogic.AWAY_MS / 1000, AutoRideLogic.AWAY_MIN_POINTS,
-                RideMath.GPS_ACCURACY_MAX_M));
+                RideMath.GPS_ACCURACY_MAX_M, AutoRideLogic.AWAY_STOP_ANCHOR_MS / 1000));
         ((android.widget.TextView) findViewById(R.id.tvRuleRecovery)).setText(getString(R.string.rule_recovery,
                 AutoRideLogic.AUTO_FINISH_AFTER_KILL_MS / 1000));
+        ((android.widget.TextView) findViewById(R.id.tvRuleDisconnect)).setText(getString(R.string.rule_disconnect,
+                AutoRideLogic.DISCONNECT_FINISH_MS / 1000));
+        ((android.widget.TextView) findViewById(R.id.tvRuleSource)).setText(getString(R.string.rule_source));
     }
 }

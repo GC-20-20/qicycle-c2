@@ -94,7 +94,7 @@
     <string name="rule_start">Auto start: BLE speed ≥ %1$.0f km/h for %2$d s (BLE only, no GPS fallback)</string>
     <string name="rule_pause">Auto pause / resume: ≤ %1$.1f km/h for %2$d s pauses; &gt; %3$.0f km/h for %4$d s resumes</string>
     <string name="rule_stop">Auto stop: ≤ %1$.0f km/h for %2$d min → notify first, save after %3$d s with no action</string>
-    <string name="rule_away">Leave bike: ≥ %1$.0f m for %2$d s, requiring ≥%3$d GPS fixes with accuracy ≤ %4$.0f m</string>
+    <string name="rule_away">Leave bike: after %5$d s stopped the bike position is anchored; leaving ≥ %1$.0f m for %2$d s needs ≥%3$d GPS fixes with accuracy ≤ %4$.0f m</string>
     <string name="rule_recovery">Process killed: if last sample is older than %d s, end at that sample; the gap is excluded</string>
 
     <!-- Language -->
@@ -190,4 +190,6 @@
     <string name="log_connectgatt_null">connectGatt returned null, retrying</string>
     <string name="log_gatt_disconnected">GATT disconnected status=%1$d, auto-reconnecting</string>
     <string name="log_discover_failed">Service discovery failed status=%1$d</string>
+    <string name="rule_disconnect">Bluetooth loss: after %d s continuously disconnected, the ride ends and saves</string>
+    <string name="rule_source">Speed source: bike BLE only; GPS is used for track and stop/leave detection, never for distance</string>
 </resources>

@@ -68,6 +68,14 @@
             android:textSize="13sp" android:textColor="@color/text_secondary"
             android:layout_marginTop="@dimen/spacing_xs"
             android:layout_width="match_parent" android:layout_height="wrap_content" />
+        <TextView android:id="@+id/tvRuleDisconnect"
+            android:textSize="13sp" android:textColor="@color/text_secondary"
+            android:layout_marginTop="@dimen/spacing_xs"
+            android:layout_width="match_parent" android:layout_height="wrap_content" />
+        <TextView android:id="@+id/tvRuleSource"
+            android:textSize="13sp" android:textColor="@color/text_secondary"
+            android:layout_marginTop="@dimen/spacing_xs"
+            android:layout_width="match_parent" android:layout_height="wrap_content" />
 
         <TextView android:text="@string/settings_about" android:textSize="15sp" android:textStyle="bold"
             android:textColor="@color/text_primary" android:layout_marginTop="@dimen/spacing_lg"
