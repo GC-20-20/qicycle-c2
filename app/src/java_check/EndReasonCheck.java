@@ -33,7 +33,7 @@ public class EndReasonCheck {
         String contract = src("app/src/main/java/com/example/c2monitor/data/DbContract.java");
         String helper = src("app/src/main/java/com/example/c2monitor/data/DbHelper.java");
         String repo = src("app/src/main/java/com/example/c2monitor/data/RideRepository.java");
-        check(contract.contains("DB_VERSION = 4"), "schema bumped to v4");
+        check(contract.contains("DB_VERSION = 5"), "schema bumped to v5");
         check(contract.contains("end_reason TEXT NOT NULL DEFAULT 'UNKNOWN'"), "end_reason column defaults to UNKNOWN");
         check(helper.contains("oldVersion < 3") && helper.contains("end_reason"), "v3 migration adds end_reason");
         check(helper.contains("oldVersion < 4")

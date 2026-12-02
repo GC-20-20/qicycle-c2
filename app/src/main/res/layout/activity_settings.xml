@@ -60,6 +60,25 @@
                 android:layout_width="wrap_content" android:layout_height="wrap_content" />
         </LinearLayout>
 
+        <TextView android:text="@string/settings_backup" android:textSize="15sp" android:textStyle="bold"
+            android:textColor="@color/text_primary" android:layout_marginTop="@dimen/spacing_lg"
+            android:layout_width="wrap_content" android:layout_height="wrap_content" />
+        <TextView android:text="@string/settings_backup_desc" android:textSize="13sp"
+            android:textColor="@color/text_secondary" android:layout_marginTop="@dimen/spacing_sm"
+            android:layout_width="match_parent" android:layout_height="wrap_content" />
+        <LinearLayout android:orientation="horizontal"
+            android:layout_marginTop="@dimen/spacing_md"
+            android:layout_width="match_parent" android:layout_height="wrap_content">
+            <Button android:id="@+id/btnBackup" android:text="@string/btn_backup"
+                android:textSize="12sp" android:layout_weight="1"
+                android:stateListAnimator="@null" android:elevation="0dp"
+                android:layout_width="0dp" android:layout_height="wrap_content" />
+            <Button android:id="@+id/btnRestore" android:text="@string/btn_restore"
+                android:textSize="12sp" android:layout_weight="1"
+                android:stateListAnimator="@null" android:elevation="0dp"
+                android:layout_width="0dp" android:layout_height="wrap_content" />
+        </LinearLayout>
+
         <TextView android:text="@string/settings_rules_title" android:textSize="15sp" android:textStyle="bold"
             android:textColor="@color/text_primary" android:layout_marginTop="@dimen/spacing_lg"
             android:layout_width="wrap_content" android:layout_height="wrap_content" />

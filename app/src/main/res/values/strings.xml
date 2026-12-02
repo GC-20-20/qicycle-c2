@@ -172,6 +172,47 @@
     <string name="trigger_unknown_end">结束方式未知</string>
     <string name="trigger_format">%1$s · %2$s</string>
 
+    <!-- 全量备份与合并 -->
+    <string name="settings_backup">备份与恢复</string>
+    <string name="settings_backup_desc">备份保存在你选择的本机位置。恢复会保留现有记录，只追加新内容；备份含车辆标识和 GPS 轨迹，请妥善保管。</string>
+    <string name="btn_backup">备份全部数据</string>
+    <string name="btn_restore">从备份恢复</string>
+    <string name="backup_title">选择备份内容</string>
+    <string name="backup_rides">骑行记录与采样（必选）</string>
+    <string name="backup_vehicle">车辆信息（名称、MAC）</string>
+    <string name="backup_language">语言选择</string>
+    <string name="backup_auto_record">自动记录开关</string>
+    <string name="backup_privacy">备份包含个人数据，请勿公开分享。</string>
+    <string name="backup_create">选择保存位置</string>
+    <string name="backup_working">正在生成本地备份…</string>
+    <string name="backup_validating">正在校验备份文件…</string>
+    <string name="backup_merging">正在合并骑行记录…</string>
+    <string name="backup_done_fmt">备份完成：%1$d 次骑行，%2$d 条采样</string>
+    <string name="backup_failed">备份失败：%s</string>
+    <string name="backup_busy">请先完成当前备份或恢复</string>
+    <string name="backup_finish_ride">请先结束当前骑行，再导入备份</string>
+    <string name="backup_import_title">备份摘要与合并选择</string>
+    <string name="backup_summary_fmt">%1$d 次骑行 · %2$d 条采样\n新增 %3$d · 重复 %4$d · 冲突 %5$d</string>
+    <string name="backup_duplicates">重复记录</string>
+    <string name="backup_conflicts">同 UUID 内容冲突</string>
+    <string name="backup_skip">跳过</string>
+    <string name="backup_copy">另存副本</string>
+    <string name="backup_settings">设置采用备份值</string>
+    <string name="backup_use_vehicle">车辆绑定</string>
+    <string name="backup_use_language">语言（应用后重建页面）</string>
+    <string name="backup_use_auto_record">自动记录开关</string>
+    <string name="backup_not_included">备份未包含</string>
+    <string name="backup_keep_current">保留当前</string>
+    <string name="backup_confirm_merge">确认合并</string>
+    <string name="backup_result_fmt">新增 %1$d 次骑行 · %2$d 条采样\n跳过重复 %3$d · 跳过冲突 %4$d · 另存副本 %5$d</string>
+    <string name="backup_settings_partial">记录已合并，但部分设置应用失败，请到设置页核对</string>
+    <string name="backup_import_failed">导入失败：%s</string>
+    <string name="backup_corrupt">备份校验失败，未修改任何数据</string>
+    <string name="backup_applied_fmt">已应用 %d 项设置</string>
+    <string name="backup_file_name">C2-Monitor-backup-%s.zip</string>
+    <string name="backup_date_fmt">yyyy-MM-dd_HHmmss</string>
+    <string name="backup_cancel">取消</string>
+
     <!-- 其他 -->
     <string name="ride_saved">骑行已保存</string>
     <string name="live_battery">%1$s\n%2$d%%</string>

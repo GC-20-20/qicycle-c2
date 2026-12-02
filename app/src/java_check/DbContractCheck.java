@@ -8,6 +8,9 @@ public class DbContractCheck {
     }
 
     public static void main(String[] args) {
+        check(DbContract.DB_VERSION == 5, "schema is v5");
+        check(DbContract.CREATE_RIDES.contains("uuid TEXT NOT NULL UNIQUE"), "rides has a unique permanent UUID");
+        check(DbContract.CREATE_RIDES.contains("content_hash TEXT"), "rides has a content hash");
         check(DbContract.CREATE_RIDES.contains("distance_source"), "rides has distance_source");
         check(DbContract.CREATE_RIDES.contains("moving_ms"), "rides has moving_ms");
         check(DbContract.CREATE_RIDES.contains("avg_moving_kmh"), "rides has avg_moving_kmh");

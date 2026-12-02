@@ -46,6 +46,9 @@ import java.util.UUID;
 public class RideRecorderService extends Service {
     /** 同进程内标记服务是否已运行，避免改设置时被动拉起定位/扫描。 */
     public static boolean isRunning;
+    private static volatile boolean recordingNow;
+    /** 导入前只读检查：活动骑行存在时禁止改库。 */
+    public static boolean isRecordingNow() { return recordingNow; }
     public static final String ACTION_TELEMETRY = "com.example.c2monitor.TELEMETRY";
     public static final String EXTRA_EVENT = "event";
     public static final String EVENT_FRAME = "frame";
@@ -161,6 +164,7 @@ public class RideRecorderService extends Service {
         super.onCreate();
         isRunning = true;
         repo = new RideRepository(this);
+        repo.ensureRideIdentity(); // v5 启动只补 UUID；内容哈希在后台导出前补齐
         autoRecordEnabled = repo.isAutoRecordEnabled();
         createChannel();
         lastNotificationText = initialNotificationText();
@@ -1289,6 +1293,7 @@ public class RideRecorderService extends Service {
     }
 
     private void emitState() {
+        recordingNow = state == RecordingState.RECORDING || state == RecordingState.PAUSED;
         Intent i = new Intent(ACTION_TELEMETRY);
         i.putExtra(EXTRA_EVENT, EVENT_STATE);
         i.putExtra(EXTRA_STATE, state.name());

@@ -172,6 +172,47 @@
     <string name="trigger_unknown_end">Stop unknown</string>
     <string name="trigger_format">%1$s · %2$s</string>
 
+    <!-- Full backup and merge -->
+    <string name="settings_backup">Backup &amp; restore</string>
+    <string name="settings_backup_desc">Save backups to a location you choose. Restore keeps existing rides and only appends new data. Backups contain vehicle identity and GPS tracks; keep them private.</string>
+    <string name="btn_backup">Back up all data</string>
+    <string name="btn_restore">Restore from backup</string>
+    <string name="backup_title">Choose backup contents</string>
+    <string name="backup_rides">Rides and samples (required)</string>
+    <string name="backup_vehicle">Vehicle info (name, MAC)</string>
+    <string name="backup_language">Language choice</string>
+    <string name="backup_auto_record">Auto-record switch</string>
+    <string name="backup_privacy">Backups contain personal data. Do not share them publicly.</string>
+    <string name="backup_create">Choose save location</string>
+    <string name="backup_working">Creating local backup…</string>
+    <string name="backup_validating">Validating backup file…</string>
+    <string name="backup_merging">Merging rides…</string>
+    <string name="backup_done_fmt">Backup complete: %1$d rides, %2$d samples</string>
+    <string name="backup_failed">Backup failed: %s</string>
+    <string name="backup_busy">Finish the current backup or restore first</string>
+    <string name="backup_finish_ride">Finish the current ride before importing</string>
+    <string name="backup_import_title">Backup summary and merge choices</string>
+    <string name="backup_summary_fmt">%1$d rides · %2$d samples\nNew %3$d · Duplicates %4$d · Conflicts %5$d</string>
+    <string name="backup_duplicates">Duplicate rides</string>
+    <string name="backup_conflicts">Same UUID, different content</string>
+    <string name="backup_skip">Skip</string>
+    <string name="backup_copy">Save as copies</string>
+    <string name="backup_settings">Use settings from backup</string>
+    <string name="backup_use_vehicle">Vehicle binding</string>
+    <string name="backup_use_language">Language (rebuilds pages)</string>
+    <string name="backup_use_auto_record">Auto-record switch</string>
+    <string name="backup_not_included">Not in backup</string>
+    <string name="backup_keep_current">Keep current</string>
+    <string name="backup_confirm_merge">Confirm merge</string>
+    <string name="backup_result_fmt">Added %1$d rides · %2$d samples\nSkipped duplicates %3$d · conflicts %4$d · copies %5$d</string>
+    <string name="backup_settings_partial">Rides merged, but some settings could not be applied. Check Settings.</string>
+    <string name="backup_import_failed">Import failed: %s</string>
+    <string name="backup_corrupt">Backup validation failed. No data was changed.</string>
+    <string name="backup_applied_fmt">Applied %d settings</string>
+    <string name="backup_file_name">C2-Monitor-backup-%s.zip</string>
+    <string name="backup_date_fmt">yyyy-MM-dd_HHmmss</string>
+    <string name="backup_cancel">Cancel</string>
+
     <!-- Other -->
     <string name="ride_saved">Ride saved</string>
     <string name="live_battery">%1$s\n%2$d%%</string>

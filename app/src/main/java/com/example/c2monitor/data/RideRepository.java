@@ -1,5 +1,7 @@
 package com.example.c2monitor.data;
 
+import com.example.c2monitor.backup.RideFingerprint;
+
 import android.content.ContentValues;
 import android.content.Context;
 import android.database.Cursor;
@@ -10,6 +12,8 @@ import java.util.List;
 
 /** 骑行记录与采样点的本地 CRUD。 */
 public class RideRepository {
+    /** App 内所有 Repository 写入共用；备份在此锁内复制一致性主库文件。 */
+    public static final Object WRITE_LOCK = new Object();
     private final DbHelper helper;
 
     public RideRepository(Context context) {
@@ -24,63 +28,77 @@ public class RideRepository {
     }
 
     public long startRide(long startMs, String origin) {
-        SQLiteDatabase db = helper.getWritableDatabase();
-        ContentValues v = new ContentValues();
-        v.put("origin", normalizeReason(origin));
-        v.put("pause_reason", "NONE");
-        v.put("start_ms", startMs);
-        v.put("end_ms", 0);
-        v.put("elapsed_ms", 0);
-        v.put("moving_ms", 0);
-        v.put("distance_m", 0);
-        v.put("distance_source", "NONE");
-        v.put("avg_speed_kmh", 0);
-        v.put("avg_moving_kmh", 0);
-        v.put("max_speed_kmh", 0);
-        long id = db.insert("rides", null, v);
-        setActiveRide(id);
-        return id;
+        synchronized (RideRepository.WRITE_LOCK) {
+            SQLiteDatabase db = helper.getWritableDatabase();
+            ContentValues v = new ContentValues();
+            v.put("uuid", java.util.UUID.randomUUID().toString());
+            v.put("origin", normalizeReason(origin));
+            v.put("pause_reason", "NONE");
+            v.put("start_ms", startMs);
+            v.put("end_ms", 0);
+            v.put("elapsed_ms", 0);
+            v.put("moving_ms", 0);
+            v.put("distance_m", 0);
+            v.put("distance_source", "NONE");
+            v.put("avg_speed_kmh", 0);
+            v.put("avg_moving_kmh", 0);
+            v.put("max_speed_kmh", 0);
+            long id = db.insert("rides", null, v);
+            setActiveRide(id);
+            return id;
+        }
     }
 
     public void finishRide(long id, long endMs, long elapsedMs, long movingMs,
                            double distanceM, String source, double avg, double avgMoving, double max,
                            String endReason) {
-        SQLiteDatabase db = helper.getWritableDatabase();
-        ContentValues v = new ContentValues();
-        v.put("end_reason", normalizeReason(endReason));
-        v.put("end_ms", endMs);
-        v.put("elapsed_ms", elapsedMs);
-        v.put("moving_ms", movingMs);
-        v.put("distance_m", distanceM);
-        v.put("distance_source", source);
-        v.put("avg_speed_kmh", avg);
-        v.put("avg_moving_kmh", avgMoving);
-        v.put("max_speed_kmh", max);
-        db.update("rides", v, "id=?", new String[]{String.valueOf(id)});
-        clearActiveRide();
+        synchronized (RideRepository.WRITE_LOCK) {
+            SQLiteDatabase db = helper.getWritableDatabase();
+            db.beginTransaction();
+            try {
+                ContentValues v = new ContentValues();
+                v.put("end_reason", normalizeReason(endReason));
+                v.put("end_ms", endMs);
+                v.put("elapsed_ms", elapsedMs);
+                v.put("moving_ms", movingMs);
+                v.put("distance_m", distanceM);
+                v.put("distance_source", source);
+                v.put("avg_speed_kmh", avg);
+                v.put("avg_moving_kmh", avgMoving);
+                v.put("max_speed_kmh", max);
+                db.update("rides", v, "id=?", new String[]{String.valueOf(id)});
+                updateContentHash(db, id);
+                clearActiveRide();
+                db.setTransactionSuccessful();
+            } finally { db.endTransaction(); }
+        }
     }
 
     public void addSample(long rideId, long tMs, double speedKmh, String speedSource,
                           Double lat, Double lng, Float accuracyM, Float gpsSpeedMps,
                           Integer batteryPct, Integer pulseRaw, boolean moving) {
-        SQLiteDatabase db = helper.getWritableDatabase();
-        ContentValues v = new ContentValues();
-        v.put("ride_id", rideId);
-        v.put("t_ms", tMs);
-        v.put("speed_kmh", speedKmh);
-        v.put("speed_source", speedSource);
-        if (lat != null) v.put("lat", lat);
-        if (lng != null) v.put("lng", lng);
-        if (accuracyM != null) v.put("gps_accuracy_m", accuracyM);
-        if (gpsSpeedMps != null) v.put("gps_speed_mps", gpsSpeedMps);
-        if (batteryPct != null) v.put("battery_pct", batteryPct);
-        if (pulseRaw != null) v.put("pulse_raw", pulseRaw);
-        v.put("is_moving", moving ? 1 : 0);
-        db.insert("ride_samples", null, v);
+        synchronized (RideRepository.WRITE_LOCK) {
+            SQLiteDatabase db = helper.getWritableDatabase();
+            ContentValues v = new ContentValues();
+            v.put("ride_id", rideId);
+            v.put("t_ms", tMs);
+            v.put("speed_kmh", speedKmh);
+            v.put("speed_source", speedSource);
+            if (lat != null) v.put("lat", lat);
+            if (lng != null) v.put("lng", lng);
+            if (accuracyM != null) v.put("gps_accuracy_m", accuracyM);
+            if (gpsSpeedMps != null) v.put("gps_speed_mps", gpsSpeedMps);
+            if (batteryPct != null) v.put("battery_pct", batteryPct);
+            if (pulseRaw != null) v.put("pulse_raw", pulseRaw);
+            v.put("is_moving", moving ? 1 : 0);
+            db.insert("ride_samples", null, v);
+        }
     }
 
     public void setActiveRide(long id) {
-        setState("active_ride_id", String.valueOf(id));
+        synchronized (RideRepository.WRITE_LOCK) {
+            setState("active_ride_id", String.valueOf(id));
+        }
     }
 
     public long getActiveRideId() {
@@ -89,10 +107,14 @@ public class RideRepository {
         try { return Long.parseLong(s); } catch (NumberFormatException e) { return -1; }
     }
 
-    public void clearActiveRide() { setState("active_ride_id", ""); }
+    public void clearActiveRide() {
+        synchronized (RideRepository.WRITE_LOCK) { setState("active_ride_id", ""); }
+    }
 
     public void setAutoRecordEnabled(boolean enabled) {
-        setState("auto_record_enabled", enabled ? "1" : "0");
+        synchronized (RideRepository.WRITE_LOCK) {
+            setState("auto_record_enabled", enabled ? "1" : "0");
+        }
     }
 
     public boolean isAutoRecordEnabled() {
@@ -100,10 +122,73 @@ public class RideRepository {
     }
 
     public void setPauseReason(long rideId, String reason) {
-        SQLiteDatabase db = helper.getWritableDatabase();
-        ContentValues v = new ContentValues();
-        v.put("pause_reason", reason == null ? "NONE" : reason);
-        db.update("rides", v, "id=?", new String[]{String.valueOf(rideId)});
+        synchronized (RideRepository.WRITE_LOCK) {
+            SQLiteDatabase db = helper.getWritableDatabase();
+            ContentValues v = new ContentValues();
+            v.put("pause_reason", reason == null ? "NONE" : reason);
+            db.update("rides", v, "id=?", new String[]{String.valueOf(rideId)});
+        }
+    }
+
+    /** 供一致性快照与事务合并使用。 */
+    public SQLiteDatabase snapshotSource() { return helper.getReadableDatabase(); }
+
+    public boolean hasUnfinishedRide() {
+        SQLiteDatabase db = helper.getReadableDatabase();
+        Cursor c = db.rawQuery("SELECT COUNT(*) FROM rides WHERE end_ms IS NULL OR end_ms<=0", null);
+        try { return c.moveToFirst() && c.getInt(0) > 0; } finally { c.close(); }
+    }
+
+    /** 计算摘要与全部采样的稳定内容哈希；不把数据库数字 ID 当骑行身份。 */
+    public void updateContentHash(long rideId) {
+        synchronized (RideRepository.WRITE_LOCK) { updateContentHash(helper.getReadableDatabase(), rideId); }
+    }
+
+    private void updateContentHash(SQLiteDatabase db, long rideId) {
+        Cursor c = db.query("rides", new String[]{"start_ms", "end_ms", "elapsed_ms", "moving_ms",
+                        "distance_m", "distance_source", "avg_speed_kmh", "avg_moving_kmh",
+                        "max_speed_kmh", "origin", "end_reason", "pause_reason", "notes"},
+                "id=?", new String[]{String.valueOf(rideId)}, null, null, null);
+        try {
+            if (!c.moveToFirst()) return;
+            RideFingerprint.Record record = new RideFingerprint.Record(c.getLong(0), c.getLong(1),
+                    c.getLong(2), c.getLong(3), c.getDouble(4), c.getString(5), c.getDouble(6),
+                    c.getDouble(7), c.getDouble(8), c.getString(9), c.getString(10),
+                    c.getString(11), c.isNull(12) ? null : c.getString(12));
+            ContentValues values = new ContentValues();
+            values.put("content_hash", RideFingerprint.hashStreaming(db, rideId, record));
+            helper.getWritableDatabase().update("rides", values, "id=?", new String[]{String.valueOf(rideId)});
+        } finally { c.close(); }
+    }
+
+    /** v5 启动时只补 UUID；内容哈希延后到后台导出前计算。 */
+    public void ensureRideIdentity() {
+        synchronized (RideRepository.WRITE_LOCK) {
+            SQLiteDatabase db = helper.getWritableDatabase();
+            db.beginTransaction();
+            try {
+                List<Long> ids = new ArrayList<>();
+                Cursor c = db.rawQuery("SELECT id FROM rides WHERE uuid IS NULL OR uuid=''", null);
+                try { while (c.moveToNext()) ids.add(c.getLong(0)); } finally { c.close(); }
+                ContentValues values = new ContentValues();
+                for (Long id : ids) {
+                    values.clear(); values.put("uuid", java.util.UUID.randomUUID().toString());
+                    db.update("rides", values, "id=?", new String[]{String.valueOf(id)});
+                }
+                db.setTransactionSuccessful();
+            } finally { db.endTransaction(); }
+        }
+    }
+
+    /** 后台补齐旧记录内容哈希，不阻塞服务启动。 */
+    public void ensureContentHashes() {
+        synchronized (RideRepository.WRITE_LOCK) {
+            SQLiteDatabase db = helper.getWritableDatabase();
+            List<Long> ids = new ArrayList<>();
+            Cursor c = db.rawQuery("SELECT id FROM rides WHERE content_hash IS NULL OR content_hash=''", null);
+            try { while (c.moveToNext()) ids.add(c.getLong(0)); } finally { c.close(); }
+            for (Long id : ids) updateContentHash(db, id);
+        }
     }
 
     private void setState(String key, String value) {
@@ -227,30 +312,37 @@ public class RideRepository {
     public long insertDebugRide(long startMs, long endMs, long elapsedMs, long movingMs,
                                 double distanceM, String source, double avg, double avgMoving, double max,
                                 String origin, String endReason) {
-        SQLiteDatabase db = helper.getWritableDatabase();
-        ContentValues v = new ContentValues();
-        v.put("origin", normalizeReason(origin));
-        v.put("end_reason", normalizeReason(endReason));
-        v.put("pause_reason", "NONE");
-        v.put("start_ms", startMs);
-        v.put("end_ms", endMs);
-        v.put("elapsed_ms", elapsedMs);
-        v.put("moving_ms", movingMs);
-        v.put("distance_m", distanceM);
-        v.put("distance_source", source);
-        v.put("avg_speed_kmh", avg);
-        v.put("avg_moving_kmh", avgMoving);
-        v.put("max_speed_kmh", max);
-        long id = db.insert("rides", null, v);
-        return id;
+        synchronized (RideRepository.WRITE_LOCK) {
+            SQLiteDatabase db = helper.getWritableDatabase();
+            ContentValues v = new ContentValues();
+            v.put("uuid", java.util.UUID.randomUUID().toString());
+            v.put("origin", normalizeReason(origin));
+            v.put("end_reason", normalizeReason(endReason));
+            v.put("pause_reason", "NONE");
+            v.put("start_ms", startMs);
+            v.put("end_ms", endMs);
+            v.put("elapsed_ms", elapsedMs);
+            v.put("moving_ms", movingMs);
+            v.put("distance_m", distanceM);
+            v.put("distance_source", source);
+            v.put("avg_speed_kmh", avg);
+            v.put("avg_moving_kmh", avgMoving);
+            v.put("max_speed_kmh", max);
+            long id = db.insert("rides", null, v);
+            if (id > 0) updateContentHash(id);
+            return id;
+        }
     }
 
     /** 调试接口：把临时 ride_id=-1 的样本挂到生成的示例骑行上。 */
     public void attachSamplesToRide(long fromId, long toId) {
-        SQLiteDatabase db = helper.getWritableDatabase();
-        ContentValues v = new ContentValues();
-        v.put("ride_id", toId);
-        db.update("ride_samples", v, "ride_id=?", new String[]{String.valueOf(fromId)});
+        synchronized (RideRepository.WRITE_LOCK) {
+            SQLiteDatabase db = helper.getWritableDatabase();
+            ContentValues v = new ContentValues();
+            v.put("ride_id", toId);
+            db.update("ride_samples", v, "ride_id=?", new String[]{String.valueOf(fromId)});
+            updateContentHash(db, toId);
+        }
     }
 
     public String getRideOrigin(long id) {
@@ -364,13 +456,15 @@ public class RideRepository {
     }
 
     public void deleteRide(long id) {
-        SQLiteDatabase db = helper.getWritableDatabase();
-        db.beginTransaction();
-        try {
-            db.delete("ride_samples", "ride_id=?", new String[]{String.valueOf(id)});
-            db.delete("rides", "id=?", new String[]{String.valueOf(id)});
-            db.setTransactionSuccessful();
-        } finally { db.endTransaction(); }
+        synchronized (RideRepository.WRITE_LOCK) {
+            SQLiteDatabase db = helper.getWritableDatabase();
+            db.beginTransaction();
+            try {
+                db.delete("ride_samples", "ride_id=?", new String[]{String.valueOf(id)});
+                db.delete("rides", "id=?", new String[]{String.valueOf(id)});
+                db.setTransactionSuccessful();
+            } finally { db.endTransaction(); }
+        }
     }
 
     public double totalDistanceM() {

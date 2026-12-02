@@ -20,6 +20,8 @@ public class DbHelper extends SQLiteOpenHelper {
 
     @Override
     public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
+        db.beginTransaction();
+        try {
         if (oldVersion < 2) {
             db.execSQL("ALTER TABLE rides ADD COLUMN origin TEXT NOT NULL DEFAULT 'MANUAL'");
             db.execSQL("ALTER TABLE rides ADD COLUMN pause_reason TEXT NOT NULL DEFAULT 'NONE'");
@@ -33,5 +35,14 @@ public class DbHelper extends SQLiteOpenHelper {
             // 只影响升级前已落库的旧记录；之后新写入的 MANUAL 是真实手动结束，不会被重置。
             db.execSQL("UPDATE rides SET end_reason = 'UNKNOWN' WHERE end_reason = 'MANUAL'");
         }
+        if (oldVersion < 5) {
+            db.execSQL("ALTER TABLE rides ADD COLUMN uuid TEXT");
+            db.execSQL("ALTER TABLE rides ADD COLUMN content_hash TEXT");
+            db.execSQL("CREATE UNIQUE INDEX idx_rides_uuid ON rides(uuid) "
+                    + "WHERE uuid IS NOT NULL AND uuid <> ''");
+            // 永久 UUID 与内容哈希由 Repository 在升级后的首个事务内逐条补齐。
+        }
+        db.setTransactionSuccessful();
+        } finally { db.endTransaction(); }
     }
 }

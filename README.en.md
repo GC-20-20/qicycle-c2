@@ -17,8 +17,9 @@ An **offline, read-only BLE** Android app that replaces the discontinued vendor 
 - Recording state machine: manual start/pause/resume/finish, plus auto-start, auto-pause/resume, auto-stop, leave-bike stop and process-kill recovery.
 - Speed source is strictly BLE: GPS is used only for track drawing, leave-bike detection and stop assistance — never for speed/distance integration.
 - History and stats: local SQLite persistence, ride details, dual speed/battery line chart with time axis, offline track sketch with replay, statistics screen.
-- Settings: master switch for auto-record; thresholds are read-only.
+- Settings: auto-record master switch, vehicle binding and Chinese/English switching; thresholds are read-only.
 - Export: CSV (samples) and GPX 1.1 (track) written as local files and shared via the system, from the ride summary screen.
+- Full backup: export rides, samples, vehicle identity, language and auto-record preference as a ZIP via the system file picker. Restore validates SHA-256, merges by permanent ride UUID without overwriting existing rides, and lets you skip or copy duplicates/conflicts.
 
 Auto-record rules (also shown in Settings):
 - Auto-start: BLE speed ≥8 km/h for 10 s (BLE only, no GPS fallback)
@@ -75,6 +76,12 @@ cp app/build/outputs/apk/debug/app-debug.apk out/c2-monitor-debug.apk
 2. On first launch grant: Nearby devices (BLE scan/connect), precise location, notifications.
 3. On some Chinese ROMs you must also enable auto-start, background running and unrestricted battery usage for reliable background recording.
 4. Power on the bike; the app automatically scans for a device named `C2`. Speed and battery appear once connected.
+
+## Backup and restore
+
+In Settings, choose **Back up all data**, select the contents and pick a save location in the system file picker. The ZIP contains a consistent SQLite snapshot, metadata/settings JSON and a SHA-256 manifest for each content file. Rides and samples are required; vehicle, language and auto-record settings are selected by default.
+
+**Restore from backup** validates the complete archive before showing new, duplicate and conflict counts. Restore only appends: the same UUID and content is a duplicate; the same UUID with different content is a conflict. You can skip either category or save copies with new UUIDs. Existing rides are never overwritten. Unfinished rides are imported as history only and never resume recording. Backups contain the vehicle MAC and GPS tracks, so keep them private.
 
 ## Regression checks
 
