@@ -64,10 +64,9 @@ public class SettingsActivity extends Activity {
             btn.setText(R.string.btn_scan_bind);
             // 未绑定时的持久入口：回到扫描选择（解决取消后无处重扫的问题）。
             btn.setOnClickListener(v -> {
-                if (com.example.c2monitor.service.RideRecorderService.isRunning) {
-                    startService(new Intent(this, com.example.c2monitor.service.RideRecorderService.class)
-                            .setAction(com.example.c2monitor.service.RideRecorderService.ACTION_RESCAN_BIND));
-                }
+                // 总是发送重扫：服务在跑就直接扫描，没跑会顺带拉起服务再扫描。
+                startService(new Intent(this, com.example.c2monitor.service.RideRecorderService.class)
+                        .setAction(com.example.c2monitor.service.RideRecorderService.ACTION_RESCAN_BIND));
                 finish();
             });
         } else {

@@ -125,72 +125,76 @@ public class MainActivity extends Activity {
     };
 
     private android.app.AlertDialog bindDialog;
-    private String bindDialogSignature; // 当前对话框内容的签名，列表变化时重建
+    private android.widget.ArrayAdapter<String> bindAdapter;
+    private final java.util.List<String> bindRowNames = new java.util.ArrayList<>();
+    private final java.util.List<String> bindRowAddresses = new java.util.ArrayList<>(); // null 表示占位行
 
-    /** 未绑定时展示候选车辆，用户点选后请求绑定。 */
+    /** 创建常驻对话框（只创建一次，之后原地更新列表，扫描期间保持前台不闪烁）。 */
+    private void ensureBindDialog() {
+        if (bindDialog != null) return;
+        bindAdapter = new android.widget.ArrayAdapter<>(this,
+                android.R.layout.simple_list_item_1, new java.util.ArrayList<>());
+        bindDialog = new android.app.AlertDialog.Builder(this)
+                .setTitle(R.string.bind_title)
+                .setAdapter(bindAdapter, (d, which) -> {
+                    if (which < 0 || which >= bindRowAddresses.size()) return;
+                    String addr = bindRowAddresses.get(which);
+                    if (addr == null) return; // 占位行不可点
+                    Intent bind = new Intent(this, RideRecorderService.class)
+                            .setAction(RideRecorderService.ACTION_BIND)
+                            .putExtra(RideRecorderService.EXTRA_BIND_ADDRESS, addr)
+                            .putExtra(RideRecorderService.EXTRA_BIND_NAME, bindRowNames.get(which));
+                    startService(bind);
+                    // 保持对话框，改为“正在连接”占位，等待绑定结果。
+                    setBindRows(java.util.Collections.singletonList(getString(R.string.bind_connecting_msg)),
+                            java.util.Collections.singletonList((String) null));
+                })
+                .setPositiveButton(R.string.bind_rescan, (d, w) -> startServiceAction(RideRecorderService.ACTION_RESCAN_BIND))
+                .setNegativeButton(R.string.bind_cancel, (d, w) -> cancelBind())
+                .setOnCancelListener(d -> cancelBind())
+                .setOnDismissListener(d -> { bindDialog = null; bindAdapter = null; })
+                .create();
+        bindDialog.setCanceledOnTouchOutside(false); // 扫描期间保持前台，点外部不关闭
+        bindDialog.show();
+    }
+
+    /** 原地替换对话框列表内容。 */
+    private void setBindRows(java.util.List<String> names, java.util.List<String> addresses) {
+        bindRowNames.clear(); bindRowNames.addAll(names);
+        bindRowAddresses.clear(); bindRowAddresses.addAll(addresses);
+        if (bindAdapter != null) {
+            bindAdapter.clear();
+            for (String n : names) bindAdapter.add(n);
+            bindAdapter.notifyDataSetChanged();
+        }
+    }
+
+    /** 未绑定时展示候选车辆，用户点选后请求绑定；扫描中持续更新同一对话框。 */
     private void showBindDialog(java.util.ArrayList<String> names, java.util.ArrayList<String> addresses) {
         if (com.example.c2monitor.data.DeviceBinding.isBound(this)) { dismissBindDialog(); return; }
         // 用户已主动取消选择：忽略在途的扫描结果，直到显式重扫。
         if (com.example.c2monitor.data.DeviceBinding.isScanCancelled(this)) return;
+        ensureBindDialog();
         boolean empty = names == null || addresses == null || names.isEmpty()
                 || names.size() != addresses.size();
         if (empty) {
-            // 空结果要能覆盖已有的列表对话框，避免残留已不存在的候选。
-            if (bindDialog != null && !"empty".equals(bindDialogSignature)) dismissBindDialog();
-            if (bindDialog == null) {
-                bindDialogSignature = "empty";
-                final android.app.AlertDialog[] holder = new android.app.AlertDialog[1];
-                holder[0] = new android.app.AlertDialog.Builder(this)
-                        .setTitle(R.string.bind_title)
-                        .setMessage(R.string.bind_empty)
-                        .setPositiveButton(R.string.bind_rescan, (d, w) -> {
-                            if (bindDialog == holder[0]) { bindDialog = null; bindDialogSignature = null; }
-                            startServiceAction(RideRecorderService.ACTION_RESCAN_BIND);
-                        })
-                        .setNegativeButton(R.string.bind_cancel, (d, w) -> cancelBind())
-                        .setOnCancelListener(d -> cancelBind())
-                        .setOnDismissListener(d -> { if (bindDialog == d) { bindDialog = null; bindDialogSignature = null; } })
-                        .show();
-                bindDialog = holder[0];
-            }
+            setBindRows(java.util.Collections.singletonList(getString(R.string.bind_empty)),
+                    java.util.Collections.singletonList((String) null));
             return;
         }
-        String sig = names.toString() + "|" + addresses.toString();
-        // 候选列表有变化才重建，避免同内容重复弹/闪烁。
-        if (bindDialog != null && sig.equals(bindDialogSignature)) return;
-        dismissBindDialog();
-        bindDialogSignature = sig;
-        String[] items = new String[names.size()];
-        for (int i = 0; i < names.size(); i++) items[i] = names.get(i) + "\n" + addresses.get(i);
-        final android.app.AlertDialog[] holder = new android.app.AlertDialog[1];
-        holder[0] = new android.app.AlertDialog.Builder(this)
-                .setTitle(R.string.bind_title)
-                .setItems(items, (d, which) -> {
-                    if (bindDialog == holder[0]) { bindDialog = null; bindDialogSignature = null; }
-                    Intent bind = new Intent(this, RideRecorderService.class)
-                            .setAction(RideRecorderService.ACTION_BIND)
-                            .putExtra(RideRecorderService.EXTRA_BIND_ADDRESS, addresses.get(which))
-                            .putExtra(RideRecorderService.EXTRA_BIND_NAME, names.get(which));
-                    startService(bind);
-                })
-                .setPositiveButton(R.string.bind_rescan, (d, w) -> {
-                    if (bindDialog == holder[0]) { bindDialog = null; bindDialogSignature = null; }
-                    startServiceAction(RideRecorderService.ACTION_RESCAN_BIND);
-                })
-                .setNegativeButton(R.string.bind_cancel, (d, w) -> cancelBind())
-                .setOnCancelListener(d -> cancelBind())
-                .setOnDismissListener(d -> { if (bindDialog == d) { bindDialog = null; bindDialogSignature = null; } })
-                .show();
-        bindDialog = holder[0];
+        java.util.List<String> rows = new java.util.ArrayList<>();
+        for (int i = 0; i < names.size(); i++) rows.add(names.get(i) + "\n" + addresses.get(i));
+        setBindRows(rows, addresses);
     }
 
     private void cancelBind() {
-        bindDialog = null; bindDialogSignature = null;
         startServiceAction(RideRecorderService.ACTION_STOP_BIND_SCAN);
+        dismissBindDialog();
     }
 
     private void dismissBindDialog() {
-        if (bindDialog != null) { try { bindDialog.dismiss(); } catch (Exception ignored) {} bindDialog = null; bindDialogSignature = null; }
+        if (bindDialog != null) { try { bindDialog.dismiss(); } catch (Exception ignored) {} }
+        bindDialog = null; bindAdapter = null;
     }
 
     @Override
@@ -275,6 +279,23 @@ public class MainActivity extends Activity {
         // 自动开始可能发生在本页不可见时，回来先向服务查询当前状态。
         // 只有权限齐全才允许启动服务，避免 Android 14 上前台服务缺权限崩溃。
         if (hasPerms()) startServiceAction(RideRecorderService.ACTION_QUERY_STATE);
+        // 未绑定时立即给出“正在扫描”反馈，避免点“扫描绑定”后一段时间没有任何提示。
+        showScanningDialogIfUnbound();
+    }
+
+    /** 未绑定且未取消时，立即显示常驻对话框并给出“正在扫描”占位；找到车后原地替换。 */
+    private void showScanningDialogIfUnbound() {
+        if (!hasPerms()) return; // 未授权时由权限引导流程处理，不弹扫描框
+        if (com.example.c2monitor.data.DeviceBinding.isBound(this)) return;
+        if (com.example.c2monitor.data.DeviceBinding.isScanCancelled(this)) return;
+        ensureBindDialog();
+        // 已有真实候选时不覆盖；否则显示扫描占位。
+        boolean hasReal = false;
+        for (String a : bindRowAddresses) if (a != null) { hasReal = true; break; }
+        if (!hasReal) {
+            setBindRows(java.util.Collections.singletonList(getString(R.string.bind_scanning_msg)),
+                    java.util.Collections.singletonList((String) null));
+        }
     }
 
     @Override

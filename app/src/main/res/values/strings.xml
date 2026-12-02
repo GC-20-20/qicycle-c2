@@ -211,4 +211,7 @@
     <string name="btn_scan_bind">扫描绑定</string>
     <string name="st_bind_cancelled">状态：已取消选择车辆</string>
     <string name="st_bind_timeout">状态：所选车辆未返回数据，已取消绑定</string>
+    <string name="bind_scanning_msg">正在扫描附近的车辆…
+请确认车辆已上电、蓝牙已开启。</string>
+    <string name="bind_connecting_msg">正在连接所选车辆…</string>
 </resources>

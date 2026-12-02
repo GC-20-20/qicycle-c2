@@ -211,4 +211,7 @@
     <string name="btn_scan_bind">Scan &amp; bind</string>
     <string name="st_bind_cancelled">Status: Bike selection cancelled</string>
     <string name="st_bind_timeout">Status: Selected bike sent no data; binding cancelled</string>
+    <string name="bind_scanning_msg">Scanning for nearby bikes…
+Make sure the bike is powered on and Bluetooth is enabled.</string>
+    <string name="bind_connecting_msg">Connecting to the selected bike…</string>
 </resources>

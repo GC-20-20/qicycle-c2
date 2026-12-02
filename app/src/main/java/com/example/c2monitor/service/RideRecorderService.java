@@ -258,6 +258,7 @@ public class RideRecorderService extends Service {
             }
             else if (ACTION_BIND.equals(a)) {
                 if (com.example.c2monitor.data.DeviceBinding.isBound(this)) return START_STICKY; // 已绑定忽略改绑
+                if (pendingBindAddress != null) return START_STICKY; // 已在连接待确认，忽略重复选择
                 String addr = intent.getStringExtra(EXTRA_BIND_ADDRESS);
                 String name = intent.getStringExtra(EXTRA_BIND_NAME);
                 bindTo(addr, name);

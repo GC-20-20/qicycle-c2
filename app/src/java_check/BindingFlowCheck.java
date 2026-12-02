@@ -84,9 +84,12 @@ public class BindingFlowCheck {
         check(svc.contains("ACTION_STOP_BIND_SCAN") && svc.contains("bindCancelled = true;"),
                 "cancel stops scanning and suppresses auto re-popup");
 
-        // 12. 对话框列表变化才重建，dismiss 清理引用，离开页面关闭。
-        check(main.contains("bindDialogSignature") && main.contains("setOnDismissListener"),
-                "bind dialog updates on change and clears on dismiss");
+        // 12. 常驻对话框：列表原地刷新，扫描期间保持前台不重建；dismiss 清理引用。
+        check(main.contains("private void ensureBindDialog()") && main.contains("private void setBindRows(")
+                        && main.contains("setCanceledOnTouchOutside(false)"),
+                "bind dialog is persistent and updates rows in place while scanning");
+        check(main.contains("setOnDismissListener") && main.contains("bindAdapter = null;"),
+                "dialog dismiss clears references");
         check(main.contains("dismissBindDialog(); // 离开页面时关闭候选对话框"),
                 "dialog dismissed on pause to avoid window leak");
 
@@ -104,9 +107,9 @@ public class BindingFlowCheck {
         check(settings.contains("ACTION_RESCAN_BIND") && settings.contains("R.string.btn_scan_bind"),
                 "settings offers a persistent scan-and-bind entry when unbound");
 
-        // 16. P1：对话框异步 dismiss 用身份校验，避免清掉新引用。
-        check(main.contains("if (bindDialog == d) { bindDialog = null;"),
-                "dialog dismiss listener guards by identity");
+        // 16. 常驻对话框不再频繁重建，dismiss 统一清引用。
+        check(main.contains("bindDialog = null; bindAdapter = null;"),
+                "dialog dismiss clears dialog and adapter references");
 
         // 17. P2：已绑定扫描失败会重连；未绑定才提示重扫。
         check(svc.contains("DeviceBinding.isBound(RideRecorderService.this)) {\n                scheduleReconnect(10000);"),
@@ -150,6 +153,12 @@ public class BindingFlowCheck {
         check(svc.contains("private volatile BluetoothGatt gatt;"), "gatt is volatile for cross-thread visibility");
         check(svc.contains("BluetoothGatt g = gatt;\n        gatt = null;"),
                 "onDestroy nulls gatt before closing to drop late callbacks");
+
+        // 25. 点“扫描绑定”后立即有反馈：总是发重扫，未绑定时显示“正在扫描”对话框。
+        check(!settings.contains("RideRecorderService.isRunning) {\n                    startService(new Intent(this, com.example.c2monitor.service.RideRecorderService.class)\n                            .setAction(com.example.c2monitor.service.RideRecorderService.ACTION_RESCAN_BIND));"),
+                "scan-bind button always starts the service (no isRunning guard)");
+        check(main.contains("showScanningDialogIfUnbound()") && main.contains("R.string.bind_scanning_msg"),
+                "live page shows an immediate scanning dialog when unbound");
 
         // 8. 中英文资源齐全。
         for (String k : new String[]{"bind_title", "bind_rescan", "settings_binding", "settings_bound_to", "btn_unbind"}) {
