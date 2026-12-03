@@ -1,6 +1,8 @@
 package com.example.c2monitor;
 
 import android.Manifest;
+import android.annotation.SuppressLint;
+import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.content.BroadcastReceiver;
 import android.content.Context;
@@ -36,27 +38,46 @@ public class MainActivity extends Activity {
 
     private FrameLayout tabContainer;
     private View liveView, historyView, statsView;
-    private TextView tvStatus, tvBattery, tvSpeed, tvTrip, tvTime, tvExtra, tvGps, tvHistoryEmpty, tvStatsEmpty;
-    private Button btnRecord;
+    private TextView tvStatus;
+    private View tvStatusDot;
+    private boolean statusBusy;
+    private ValueAnimator statusPulse;
+    private TextView tvBattery, tvSpeedValue, tvSpeedUnit, tvTrip, tvTime, tvExtra, tvGps, tvHistoryEmpty, tvStatsEmpty;
+    private Button btnRecord, btnDebugStop;
+    private View liveData, liveIdle, liveActions;
+    private com.example.c2monitor.ui.ScanIndicatorView scanIndicator;
+    private boolean liveDataShown = false;
+    private boolean actionsShown = false;
+    private boolean debugSimulating;
+    private int debugSimTick;
+    private double debugSimKm;
+    private Runnable debugSimRunnable;
     private RideRepository repo;
     private boolean recording = false;
     private boolean paused = false;
     private boolean deviceConnected = false;
-    private long activeRideStartMs = 0;
     private int currentTab = 0; // 0=Live 1=History 2=Stats
-    private final Handler timer = new Handler();
+    private final Handler mainHandler = new Handler();
     private GestureDetector swipeDetector;
-    private final Runnable timerTick = new Runnable() {
+    /**
+     * 兜底计时：服务在“记录中断连”时不再广播帧，时长会冻住。
+     * 只在记录中且超过 2 秒没收到帧时，用本地起点补算，避免计时停摆。
+     */
+    private final Handler fallbackTimer = new Handler();
+    private long lastFrameAtMs;
+    private long fallbackStartMs;
+    private final Runnable fallbackTick = new Runnable() {
         @Override public void run() {
-            if (recording && !paused && activeRideStartMs > 0) {
-                tvTime.setText(getString(R.string.live_time, getString(R.string.time_label),
-                        com.example.c2monitor.ui.RideViewData.formatDuration(
-                                System.currentTimeMillis() - activeRideStartMs)));
+            // 先续上下一次，再判断是否还需要补算：否则未记录时启动的这一次会直接断链，
+            // 之后真正进入记录也没有兜底计时。
+            fallbackTimer.postDelayed(this, 1000);
+            if (!recording) return;
+            long now = System.currentTimeMillis();
+            if (now - lastFrameAtMs > 2000 && fallbackStartMs > 0) {
+                tvTime.setText(com.example.c2monitor.ui.RideViewData.formatDuration(now - fallbackStartMs));
             }
-            timer.postDelayed(this, 1000);
         }
     };
-
     private final BroadcastReceiver telemetry = new BroadcastReceiver() {
         @Override
         public void onReceive(Context context, Intent intent) {
@@ -64,40 +85,62 @@ public class MainActivity extends Activity {
             if (event == null) return;
             switch (event) {
                 case RideRecorderService.EVENT_STATUS:
-                    tvStatus.setText(intent.getStringExtra(RideRecorderService.EXTRA_STATUS));
+                    // 模拟期间保留模拟状态，避免真实服务的“未连接”把画面切回去。
+                    if (debugSimulating) break;
+                    String statusText = intent.getStringExtra(RideRecorderService.EXTRA_STATUS);
+                    tvStatus.setText(statusText);
+                    boolean transientState = isTransientStatus(statusText);
+                    setStatusBusy(transientState);
+                    if (scanIndicator != null) scanIndicator.setScanning(transientState);
                     break;
                 case "log":
                     // 实时页不再展示 BLE 原始日志
                     break;
                 case RideRecorderService.EVENT_CONNECTION:
+                    if (debugSimulating) break;
                     deviceConnected = intent.getBooleanExtra(RideRecorderService.EXTRA_CONNECTED, false);
                     updateRecordButton();
+                    refreshLiveData();
                     break;
                 case RideRecorderService.EVENT_STATE:
+                    if (debugSimulating) break;
                     String s = intent.getStringExtra(RideRecorderService.EXTRA_STATE);
                     boolean wasRecording = recording;
                     recording = "RECORDING".equals(s) || "PAUSED".equals(s);
                     paused = "PAUSED".equals(s);
-                    if (recording && !wasRecording) activeRideStartMs = System.currentTimeMillis();
-                    if (!recording) activeRideStartMs = 0;
+                    if (recording && !wasRecording) fallbackStartMs = 0; // 等第一帧校准
+                    if (!recording) fallbackStartMs = 0;
+                    // 结束（手动或自动）落库后给一句确认：实时页不再显示原始日志，否则用户看不到任何反馈。
+                    if (wasRecording && !recording) toast(getString(R.string.ride_saved));
                     updateRecordButton();
+                    refreshLiveData();
                     break;
                 case RideRecorderService.EVENT_FRAME:
+                    if (debugSimulating) break;
                     int battery = intent.getIntExtra(RideRecorderService.EXTRA_BATTERY, -1);
                     double speed = intent.getDoubleExtra(RideRecorderService.EXTRA_SPEED, 0);
                     double trip = intent.getDoubleExtra(RideRecorderService.EXTRA_TRIP, 0);
                     int pulse = intent.getIntExtra(RideRecorderService.EXTRA_PULSE, -1);
                     double avg = intent.getDoubleExtra(RideRecorderService.EXTRA_AVG, 0);
-                    if (battery >= 0) tvBattery.setText(getString(R.string.live_battery, getString(R.string.battery_label), battery));
-                    tvSpeed.setText(getString(R.string.live_speed, getString(R.string.speed_label), speed));
-                    tvTrip.setText(getString(R.string.live_trip, getString(R.string.trip_label), trip));
-                    long elapsedMs = intent.getLongExtra(RideRecorderService.EXTRA_ELAPSED, 0);
-                    tvTime.setText(getString(R.string.live_time, getString(R.string.time_label),
-                            com.example.c2monitor.ui.RideViewData.formatDuration(elapsedMs)));
-                    // 前台恢复或自动开始后，用服务端时长校准本地计时起点。
-                    if (recording && elapsedMs > 0) {
-                        activeRideStartMs = System.currentTimeMillis() - elapsedMs;
+                    if (battery >= 0) {
+                        // 没有读数时整块留空，不显示 "--"；拿到首个有效值后淡入，
+                        // 之后持续显示，短暂断连也不会闪没。
+                        tvBattery.setText(getString(R.string.battery_pct, battery));
+                        if (tvBattery.getVisibility() != View.VISIBLE) {
+                            tvBattery.setAlpha(0f);
+                            tvBattery.setVisibility(View.VISIBLE);
+                            tvBattery.animate().alpha(1f)
+                                    .setDuration(getResources().getInteger(R.integer.motion_fast))
+                                    .start();
+                        }
                     }
+                    setSpeedText(com.example.c2monitor.ui.RideViewData.formatSpeedValue(speed));
+                    tvTrip.setText(String.format(Locale.US, "%.2f km", trip));
+                    long elapsedMs = intent.getLongExtra(RideRecorderService.EXTRA_ELAPSED, 0);
+                    tvTime.setText(com.example.c2monitor.ui.RideViewData.formatDuration(elapsedMs));
+                    // 记录帧到达时同步兜底起点，掉线后本地继续计时。
+                    lastFrameAtMs = System.currentTimeMillis();
+                    fallbackStartMs = lastFrameAtMs - elapsedMs;
                     boolean gpsReady = intent.getBooleanExtra(RideRecorderService.EXTRA_GPS_READY, false);
                     String gpsText;
                     if (gpsReady) {
@@ -109,7 +152,8 @@ public class MainActivity extends Activity {
                     } else gpsText = com.example.c2monitor.domain.GpsStatus.displayFresh(MainActivity.this, null, null, -1f, -1L);
                     tvGps.setText(gpsText);
                     tvExtra.setText(getString(R.string.live_extra_fmt, getString(R.string.label_pulse_raw),
-                            (pulse >= 0 ? pulse : "--"), getString(R.string.label_avg_speed), avg));
+                            (pulse >= 0 ? String.valueOf(pulse) : "--"),
+                            getString(R.string.label_avg_speed), avg));
                     break;
                 case RideRecorderService.EVENT_SCAN_RESULTS:
                     showBindDialog(
@@ -201,6 +245,7 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
+        applySafeAreaInsets();
         repo = new RideRepository(this);
 
         liveView = getLayoutInflater().inflate(R.layout.fragment_live, null);
@@ -228,33 +273,53 @@ public class MainActivity extends Activity {
         });
 
         tvStatus = liveView.findViewById(R.id.tvStatus);
+        tvStatusDot = liveView.findViewById(R.id.tvStatusDot);
         tvBattery = liveView.findViewById(R.id.tvBattery);
-        tvSpeed = liveView.findViewById(R.id.tvSpeed);
+        tvBattery.setMinWidth((int) Math.ceil(tvBattery.getPaint().measureText(
+                getString(R.string.battery_pct, 100))));
+        tvSpeedValue = liveView.findViewById(R.id.tvSpeedValue);
+        tvSpeedUnit = liveView.findViewById(R.id.tvSpeedUnit);
+        // 数值按最宽值预留宽度（等宽数字），单位紧贴数字；窄屏或大字号时由 fitSpeedText 收敛字号。
+        View speedRow = (View) tvSpeedValue.getParent();
+        speedRow.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            // 只在行宽变化时重算，避免改字号引发的二次布局反复触发。
+            if (r - l != or - ol) fitSpeedText();
+        });
         tvTrip = liveView.findViewById(R.id.tvTrip);
+        tvTrip.setMinWidth((int) Math.ceil(tvTrip.getPaint().measureText("888.88 km")));
         tvTime = liveView.findViewById(R.id.tvTime);
         tvExtra = liveView.findViewById(R.id.tvExtra);
         tvGps = liveView.findViewById(R.id.tvGps);
         historyView.findViewById(R.id.btnDemoRide).setOnClickListener(v -> generateDemoRide());
         tvHistoryEmpty = historyView.findViewById(R.id.tvHistoryEmpty);
         tvStatsEmpty = statsView.findViewById(R.id.tvStatsEmpty);
+        liveData = liveView.findViewById(R.id.liveData);
+        liveIdle = liveView.findViewById(R.id.liveIdle);
+        liveActions = liveView.findViewById(R.id.liveActions);
+        scanIndicator = liveView.findViewById(R.id.scanIndicator);
+        liveView.findViewById(R.id.btnDebugSim).setOnClickListener(v -> startDebugSimulation());
+        btnDebugStop = liveView.findViewById(R.id.btnDebugStop);
+        btnDebugStop.setOnClickListener(v -> stopDebugSimulation());
         btnRecord = liveView.findViewById(R.id.btnRecord);
         btnRecord.setOnClickListener(v -> onRecordClick());
         liveView.findViewById(R.id.btnFinish).setOnClickListener(v -> {
             if (recording) {
                 startServiceAction(RideRecorderService.ACTION_FINISH);
-                recording = false;
-                paused = false;
-                updateRecordButton();
+                // The service remains the source of truth; QUERY_STATE reconciles this action.
             } else {
                 toast(getString(R.string.no_active_ride));
             }
         });
 
-        findViewById(R.id.btnSettings).setOnClickListener(v ->
-                startActivity(new Intent(this, com.example.c2monitor.ui.SettingsActivity.class)));
+        findViewById(R.id.btnSettings).setOnClickListener(v -> {
+            startActivity(new Intent(this, com.example.c2monitor.ui.SettingsActivity.class));
+            overridePendingTransition(R.anim.activity_fade_in, R.anim.activity_fade_out);
+        });
 
         // 统一走 showTab 完成首屏样式与视图挂载：避免激活项蓝底、其余项系统灰框的首帧不一致。
         showTab(currentTab, liveView);
+        // 首帧就按“无设备/无记录”呈现空态，不等第一次状态广播。
+        refreshLiveData();
 
         if (hasPerms()) startService();
         else requestPerms();
@@ -267,20 +332,24 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    @SuppressLint("UnspecifiedRegisterReceiverFlag")
     protected void onResume() {
         super.onResume();
+        fallbackTimer.post(fallbackTick);
         IntentFilter filter = new IntentFilter(RideRecorderService.ACTION_TELEMETRY);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             registerReceiver(telemetry, filter, Context.RECEIVER_NOT_EXPORTED);
         } else {
+            // API 33 以下没有 flag 重载；广播已由发送方用 setPackage 限定到本应用。
             registerReceiver(telemetry, filter);
         }
-        timer.post(timerTick);
         // 自动开始可能发生在本页不可见时，回来先向服务查询当前状态。
         // 只有权限齐全才允许启动服务，避免 Android 14 上前台服务缺权限崩溃。
         if (hasPerms()) startServiceAction(RideRecorderService.ACTION_QUERY_STATE);
         // 未绑定时立即给出“正在扫描”反馈，避免点“扫描绑定”后一段时间没有任何提示。
         showScanningDialogIfUnbound();
+        // 回到前台时恢复模拟数据，避免切后台后停在半截。
+        if (debugSimulating && debugSimRunnable != null) mainHandler.post(debugSimRunnable);
     }
 
     /** 未绑定且未取消时，立即显示常驻对话框并给出“正在扫描”占位；找到车后原地替换。 */
@@ -300,10 +369,21 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onPause() {
-        timer.removeCallbacks(timerTick);
+        fallbackTimer.removeCallbacks(fallbackTick);
+        stopStatusPulse();
+        if (debugSimRunnable != null) mainHandler.removeCallbacks(debugSimRunnable);
         unregisterReceiver(telemetry);
         dismissBindDialog(); // 离开页面时关闭候选对话框，避免窗口泄漏；回来时 QUERY_STATE 会重新触发
         super.onPause();
+    }
+
+    @Override
+    protected void onDestroy() {
+        fallbackTimer.removeCallbacks(fallbackTick);
+        stopStatusPulse();
+        debugSimulating = false;
+        if (debugSimRunnable != null) mainHandler.removeCallbacks(debugSimRunnable);
+        super.onDestroy();
     }
 
     private int getColorCompat(int id) {
@@ -311,18 +391,212 @@ public class MainActivity extends Activity {
         return getResources().getColor(id);
     }
 
+    /** API 30+ applies real WindowInsets; older versions retain the validated fitsSystemWindows path. */
+    private void applySafeAreaInsets() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return;
+        findViewById(R.id.mainRoot).setOnApplyWindowInsetsListener((v, insets) -> {
+            android.graphics.Insets bars = insets.getInsets(android.view.WindowInsets.Type.systemBars()
+                    | android.view.WindowInsets.Type.displayCutout());
+            v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+            return insets;
+        });
+        findViewById(R.id.mainRoot).requestApplyInsets();
+    }
+
     private void onRecordClick() {
         if (!recording) {
             if (!hasPerms()) { requestPerms(); return; }
             if (!deviceConnected) { toast(getString(R.string.need_connect_to_record)); return; }
             startServiceAction(RideRecorderService.ACTION_START);
-            recording = true;
-            updateRecordButton();
         } else if (paused) {
             startServiceAction(RideRecorderService.ACTION_START);
         } else {
             startServiceAction(RideRecorderService.ACTION_PAUSE);
         }
+        startServiceAction(RideRecorderService.ACTION_QUERY_STATE);
+    }
+
+    private void stopDebugSimulation() {
+        if (!debugSimulating) return;
+        debugSimulating = false;
+        scanIndicator.setScanning(false);
+        if (debugSimRunnable != null) mainHandler.removeCallbacks(debugSimRunnable);
+        btnDebugStop.setVisibility(View.GONE);
+        // 真实设备可能已连接/记录：恢复成真实状态，而不是一律显示“未连接”。
+        // 文案与圆点用同一个判据，避免“已连接 + 灰点”这种自相矛盾的组合。
+        boolean live = recording || deviceConnected;
+        tvStatus.setText(live ? R.string.status_connected : R.string.status_disconnected);
+        tvStatusDot.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
+                getColorCompat(live ? R.color.brand_primary : R.color.text_disabled)));
+        if (!deviceConnected) tvBattery.setVisibility(View.INVISIBLE);
+        // 让服务重新广播一次真实状态，覆盖模拟期间被屏蔽的更新。
+        if (hasPerms()) startServiceAction(RideRecorderService.ACTION_QUERY_STATE);
+        debugSimKm = 0;
+        debugSimTick = 0;
+        refreshLiveData();
+        toast(getString(R.string.debug_sim_stopped));
+    }
+
+    /**
+     * 有骑行数据才显示数据区：记录中（含掉线）或已连接时显示，
+     * 否则整块淡出，换成空态提示，避免把 0.0 / 00:00:00 当成真实数据。
+     */
+    private void refreshLiveData() {
+        boolean show = recording || deviceConnected || debugSimulating;
+        // 没有可执行动作时整组按钮隐藏：未连接又未记录，开始/结束都没有意义。
+        boolean actions = recording || deviceConnected || debugSimulating;
+        if (actions != actionsShown) {
+            actionsShown = actions;
+            liveActions.animate().cancel();
+            if (actions) liveActions.setVisibility(View.VISIBLE);
+            liveActions.animate().alpha(actions ? 1f : 0f)
+                    .setDuration(getResources().getInteger(R.integer.motion_fast))
+                    .withEndAction(() -> {
+                        if (!actionsShown) liveActions.setVisibility(View.GONE);
+                    })
+                    .start();
+        }
+        if (show == liveDataShown) return;
+        liveDataShown = show;
+        View in = show ? liveData : liveIdle;
+        View out = show ? liveIdle : liveData;
+        int fast = getResources().getInteger(R.integer.motion_fast);
+        // startDelay 会残留在 ViewPropertyAnimator 单例上，显式清零，
+        // 否则之后的淡出每次都要先静止 200ms。
+        out.animate().cancel();
+        out.animate().setStartDelay(0).alpha(0f).setDuration(fast)
+                .withEndAction(() -> out.setVisibility(View.GONE)).start();
+        in.setAlpha(0f);
+        in.setVisibility(View.VISIBLE);
+        in.animate().cancel();
+        in.animate().alpha(1f).setDuration(fast).setStartDelay(fast).start();
+    }
+
+    /** 调试用模拟数据：车不在身边时也能看到数据区与动效，不写入数据库。 */
+    private void startDebugSimulation() {
+        if (debugSimulating) { toast(getString(R.string.debug_sim_running)); return; }
+        debugSimulating = true;
+        scanIndicator.setScanning(true);
+        btnDebugStop.setVisibility(View.VISIBLE);
+        // 模拟时状态卡也切到“已连接”的视觉，避免数据区和“未连接”并存。
+        tvStatus.setText(R.string.debug_sim_status);
+        setStatusBusy(false);
+        tvStatusDot.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
+                getColorCompat(R.color.brand_primary)));
+        refreshLiveData();
+        debugSimTick = 0;
+        debugSimRunnable = () -> {
+            if (!debugSimulating) return;
+            double speed = 12 + 6 * Math.sin(debugSimTick / 6.0) + 1.2 * Math.sin(debugSimTick / 1.7);
+            speed = Math.max(0, speed);
+            debugSimKm += speed / 3600.0; // 每秒一个采样
+            debugSimTick++;
+            setSpeedText(com.example.c2monitor.ui.RideViewData.formatSpeedValue(speed));
+            tvTrip.setText(String.format(Locale.US, "%.2f km", debugSimKm));
+            tvTime.setText(com.example.c2monitor.ui.RideViewData.formatDuration(debugSimTick * 1000L));
+            int bat = Math.max(5, 86 - debugSimTick / 90);
+            tvBattery.setText(getString(R.string.battery_pct, bat));
+            if (tvBattery.getVisibility() != View.VISIBLE) {
+                tvBattery.setAlpha(0f);
+                tvBattery.setVisibility(View.VISIBLE);
+                tvBattery.animate().alpha(1f)
+                        .setDuration(getResources().getInteger(R.integer.motion_fast)).start();
+            }
+            tvGps.setText(getString(R.string.debug_sim_gps));
+            tvExtra.setText(getString(R.string.live_extra_fmt, getString(R.string.label_pulse_raw),
+                    "78", getString(R.string.label_avg_speed), 13.4));
+            mainHandler.postDelayed(debugSimRunnable, 1000);
+        };
+        toast(getString(R.string.debug_sim_started));
+        mainHandler.post(debugSimRunnable);
+    }
+
+    /**
+     * 连接中/扫描中/重连中这类过渡状态让状态点轻微呼吸，
+     * 已连接、记录中保持常亮，避免骑行中一直闪动分散注意力。
+     */
+    private void setStatusBusy(boolean busy) {
+        if (busy == statusBusy) return;
+        statusBusy = busy;
+        if (statusPulse != null) { statusPulse.cancel(); statusPulse = null; }
+        tvStatusDot.setAlpha(1f);
+        if (!busy) return;
+        // 最低只淡到 0.55：0.35 时品牌绿在白卡上对比不足 2:1，户外几乎看不见；
+        // 0.55 仍能看出呼吸，同时保住状态点作为唯一常驻连接提示的可辨识度。
+        statusPulse = ValueAnimator.ofFloat(1f, 0.55f, 1f);
+        statusPulse.setDuration(1300);
+        statusPulse.setRepeatCount(ValueAnimator.INFINITE);
+        statusPulse.setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator());
+        statusPulse.addUpdateListener(a -> tvStatusDot.setAlpha((float) a.getAnimatedValue()));
+        statusPulse.start();
+    }
+
+    private void stopStatusPulse() {
+        if (statusPulse != null) { statusPulse.cancel(); statusPulse = null; }
+        tvStatusDot.setAlpha(1f);
+        // 必须清标志：否则回前台后新的过渡态会因 busy == statusBusy 直接返回，
+        // 圆点再也不呼吸（QUERY_STATE 不重发 STATUS，没人能纠正）。
+        statusBusy = false;
+    }
+
+    /** 过渡态判定只看已有文案，避免为状态机新增事件通道。 */
+    private boolean isTransientStatus(String text) {
+        if (text == null) return false;
+        return text.equals(getString(R.string.st_connecting))
+                || text.equals(getString(R.string.st_scanning))
+                || text.equals(getString(R.string.st_bind_scanning))
+                || text.equals(getString(R.string.st_rescan))
+                || text.equals(getString(R.string.st_disconnected))
+                || text.startsWith(getString(R.string.st_reconnecting_short));
+    }
+
+    /** 实时速度允许的字号阶梯：72 → 64 → 56 sp，与设计规范登记的一致，不再往下缩。 */
+    private static final float[] SPEED_STEPS_SP = {72f, 64f, 56f};
+
+    /**
+     * 速度数字按可用宽度沿登记阶梯收敛字号。
+     * 布局里的 autoSizeTextType 只有 API 26+ 生效，minSdk 23 上会静默失效，
+     * 所以窄屏和大字号统一由这里兜底，避免数字把单位挤出屏幕。
+     */
+    private void fitSpeedText() {
+        if (tvSpeedValue == null || tvSpeedUnit == null) return;
+        View row = (View) tvSpeedValue.getParent();
+        int avail;
+        if (row != null && row.getWidth() > 0) {
+            avail = row.getWidth() - row.getPaddingStart() - row.getPaddingEnd();
+        } else {
+            avail = getResources().getDisplayMetrics().widthPixels
+                    - 2 * getResources().getDimensionPixelSize(R.dimen.space_4);
+        }
+        if (avail <= 0) return;
+        int unitW = tvSpeedUnit.getMeasuredWidth();
+        if (unitW <= 0) unitW = (int) Math.ceil(tvSpeedUnit.getPaint().measureText(getString(R.string.unit_kmh)));
+        avail -= unitW + getResources().getDimensionPixelSize(R.dimen.space_2);
+        if (avail <= 0) return;
+        float sp = SPEED_STEPS_SP[SPEED_STEPS_SP.length - 1];
+        for (float candidate : SPEED_STEPS_SP) {
+            tvSpeedValue.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, candidate);
+            if (tvSpeedValue.getPaint().measureText("888.8") <= avail) { sp = candidate; break; }
+        }
+        tvSpeedValue.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, sp);
+        // values-v28 里写死的 76sp 行高按同一比例收缩，否则小字号会顶出一段空白。
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            tvSpeedValue.setLineHeight(Math.round(sp * 76f / 72f
+                    * getResources().getDisplayMetrics().scaledDensity));
+        }
+        // 按当前字号预留最宽数值的宽度，数字变化时行宽不变。
+        tvSpeedValue.setMinWidth((int) Math.ceil(tvSpeedValue.getPaint().measureText("888.8")));
+    }
+
+    /** 速度数值变化时做一次短促淡入；值没变不触发，避免每秒闪一下。 */
+    private void setSpeedText(String text) {
+        if (text.equals(tvSpeedValue.getText().toString())) return;
+        tvSpeedValue.setText(text);
+        tvSpeedValue.animate().cancel();
+        tvSpeedValue.setAlpha(0.55f);
+        tvSpeedValue.animate().alpha(1f).setDuration(getResources().getInteger(R.integer.motion_fast))
+                .setInterpolator(new android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f))
+                .start();
     }
 
     private void updateRecordButton() {
@@ -334,9 +608,15 @@ public class MainActivity extends Activity {
         if (!text.equals(btnRecord.getText().toString())) {
             btnRecord.setText(text);
             Animation pulse = new AlphaAnimation(0.55f, 1f);
-            pulse.setDuration(220);
+            pulse.setDuration(getResources().getInteger(R.integer.motion_standard));
+            pulse.setInterpolator(new android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f));
             btnRecord.startAnimation(pulse);
         }
+        int dotColor;
+        if (recording && !paused) dotColor = R.color.state_recording;
+        else if (recording && paused) dotColor = R.color.state_warning;
+        else dotColor = deviceConnected ? R.color.brand_primary : R.color.text_disabled;
+        tvStatusDot.setBackgroundTintList(android.content.res.ColorStateList.valueOf(getColorCompat(dotColor)));
     }
 
     private void refreshHistory() {
@@ -346,34 +626,112 @@ public class MainActivity extends Activity {
         for (RideRepository.RideSummary r : rides) {
             final long id = r.id;
             LinearLayout card = new LinearLayout(this);
-            card.setOrientation(LinearLayout.VERTICAL);
-            card.setBackgroundResource(R.drawable.bg_card);
+            card.setOrientation(LinearLayout.HORIZONTAL);
+            card.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            card.setBackgroundResource(R.drawable.bg_list_item);
 
-            LinearLayout top = new LinearLayout(this);
-            top.setOrientation(LinearLayout.HORIZONTAL);
-            top.setGravity(android.view.Gravity.CENTER_VERTICAL);
-            Button b = new Button(this);
-            b.setText(String.format(Locale.US, "%s\n%.2f km · %s · %.1f km/h\n%s",
-                    new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(new java.util.Date(r.startMs)),
-                    r.distanceM / 1000,
-                    com.example.c2monitor.ui.RideViewData.formatDuration(r.elapsedMs),
-                    r.avgMovingKmh,
-                    com.example.c2monitor.ui.RideViewData.triggerLabel(this, r.origin, r.endReason)));
-            b.setTextSize(13);
-            LinearLayout.LayoutParams bParams = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-            bParams.setMargins(0, 0, 8, 0);
-            b.setLayoutParams(bParams);
-            b.setOnClickListener(v -> {
+            String distance = String.format(Locale.US, "%.2f km", r.distanceM / 1000);
+            String duration = com.example.c2monitor.ui.RideViewData.formatDuration(r.elapsedMs);
+            String avg = String.format(Locale.US, "%.1f km/h", r.avgMovingKmh);
+            // 日期为主、时间为辅：列表里先看到哪天骑的，再看具体时刻。
+            String date = new java.text.SimpleDateFormat("yyyy-MM-dd", Locale.US)
+                    .format(new java.util.Date(r.startMs));
+            String time = new java.text.SimpleDateFormat("HH:mm", Locale.US)
+                    .format(new java.util.Date(r.startMs));
+
+            // 左右分栏：左边里程（主）+ 日期（次），右边时长、均速右对齐。
+            // 里程占视觉重心，右栏把空白收掉，读起来是一条清晰的“主-辅”结构。
+            LinearLayout info = new LinearLayout(this);
+            info.setOrientation(LinearLayout.HORIZONTAL);
+            info.setGravity(android.view.Gravity.BOTTOM);
+
+            LinearLayout left = new LinearLayout(this);
+            left.setOrientation(LinearLayout.VERTICAL);
+            left.setGravity(android.view.Gravity.START);
+
+            TextView tvDistance = new TextView(this);
+            tvDistance.setText(distance);
+            tvDistance.setTextAppearance(R.style.TextAppearance_C2Monitor_DataLarge);
+            tvDistance.setTextColor(getColorCompat(R.color.text_primary));
+            tvDistance.setSingleLine(true);
+            // 里程是左栏主信息：窄屏或大字号时沿 28→20sp 收敛，不省略成 “…”。
+            // autoSizeTextType 只有 API 26+，旧版本退到设计规范的小屏档 24sp。
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                tvDistance.setAutoSizeTextTypeUniformWithConfiguration(
+                        20, 28, 2, android.util.TypedValue.COMPLEX_UNIT_SP);
+            } else {
+                tvDistance.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 24f);
+            }
+            left.addView(tvDistance);
+
+            TextView tvDate = new TextView(this);
+            tvDate.setText(date);
+            tvDate.setTextAppearance(R.style.TextAppearance_C2Monitor_BodyCompact);
+            tvDate.setTextColor(getColorCompat(R.color.text_primary));
+            tvDate.setSingleLine(true);
+            tvDate.setPadding(0, (int) (3 * getResources().getDisplayMetrics().density), 0, 0);
+            left.addView(tvDate);
+
+            TextView tvTime = new TextView(this);
+            tvTime.setText(time);
+            tvTime.setTextAppearance(R.style.TextAppearance_C2Monitor_Caption);
+            tvTime.setSingleLine(true);
+            left.addView(tvTime);
+
+            LinearLayout.LayoutParams leftParams = new LinearLayout.LayoutParams(
+                    0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+            left.setLayoutParams(leftParams);
+            info.addView(left);
+
+            LinearLayout right = new LinearLayout(this);
+            right.setOrientation(LinearLayout.VERTICAL);
+            right.setGravity(android.view.Gravity.END);
+
+            TextView tvDuration = new TextView(this);
+            tvDuration.setText(duration);
+            tvDuration.setTextAppearance(R.style.TextAppearance_C2Monitor_BodyCompact);
+            tvDuration.setSingleLine(true);
+            tvDuration.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            right.addView(tvDuration);
+
+            TextView tvAvg = new TextView(this);
+            tvAvg.setText(avg);
+            tvAvg.setTextAppearance(R.style.TextAppearance_C2Monitor_BodyCompact);
+            tvAvg.setSingleLine(true);
+            tvAvg.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            tvAvg.setPadding(0, (int) (2 * getResources().getDisplayMetrics().density), 0, 0);
+            right.addView(tvAvg);
+
+            LinearLayout.LayoutParams rightParams = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            // 右栏底部对齐左栏的日期行基线，而不是整体居中。
+            int rightBottom = (int) (2 * getResources().getDisplayMetrics().density);
+            rightParams.setMargins(0, 0, 0, rightBottom);
+            right.setLayoutParams(rightParams);
+            info.addView(right);
+
+            LinearLayout.LayoutParams iParams = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+            iParams.setMargins(0, 0, 8, 0);
+            info.setLayoutParams(iParams);
+            card.setClickable(true);
+            card.setFocusable(true);
+            card.setOnClickListener(v -> {
                 Intent i = new Intent(this, com.example.c2monitor.ui.RideSummaryActivity.class);
                 i.putExtra("ride_id", id);
                 startActivity(i);
+                overridePendingTransition(R.anim.activity_fade_in, R.anim.activity_fade_out);
             });
-            top.addView(b);
+            card.addView(info);
             Button del = new Button(this);
             del.setText(R.string.delete);
             del.setTextSize(12);
+            del.setBackgroundResource(R.drawable.bg_button_text);
+            del.setTextColor(getColorCompat(R.color.state_danger));
             del.setMinWidth(0);
             del.setMinimumWidth(0);
+            del.setMinHeight((int) (48 * getResources().getDisplayMetrics().density));
+            del.setAllCaps(false);
+            del.setContentDescription(getString(R.string.delete) + " " + distance);
             LinearLayout.LayoutParams dParams = new LinearLayout.LayoutParams(
                     (int) (72 * getResources().getDisplayMetrics().density),
                     LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -388,12 +746,17 @@ public class MainActivity extends Activity {
                     })
                     .setNegativeButton(R.string.delete_cancel, null)
                     .show());
-            top.addView(del);
-            card.addView(top);
+            card.addView(del);
 
+            int cardPad = (int) (14 * getResources().getDisplayMetrics().density);
+            card.setPadding(cardPad, cardPad, (int) (6 * getResources().getDisplayMetrics().density), cardPad);
             LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            cardParams.setMargins(0, 0, 0, (int) (8 * getResources().getDisplayMetrics().density));
+            cardParams.setMargins(0, 0, 0, (int) (12 * getResources().getDisplayMetrics().density));
+            card.setContentDescription(distance + ", " + duration + ", " + avg + ", " + date + " " + time);
+            // 卡片已有一句完整的朗读文案，内部文字不再单独聚焦，避免 TalkBack 连读两遍；
+            // 删除按钮仍保持可聚焦，是独立操作。
+            info.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
             card.setLayoutParams(cardParams);
             list.addView(card);
         }
@@ -430,6 +793,7 @@ public class MainActivity extends Activity {
         Intent i = new Intent(this, com.example.c2monitor.ui.RideSummaryActivity.class);
         i.putExtra("ride_id", id);
         startActivity(i);
+        overridePendingTransition(R.anim.activity_fade_in, R.anim.activity_fade_out);
     }
 
     private int movingSamples(com.example.c2monitor.debug.DebugRide.Sample[] samples) {
@@ -440,20 +804,51 @@ public class MainActivity extends Activity {
 
     private void refreshStats() {
         List<RideRepository.RideSummary> rides = repo.listRides();
-        ((TextView) statsView.findViewById(R.id.tvStatsTotal)).setText(
-                getString(R.string.stats_total_fmt, repo.totalDistanceM() / 1000));
-        ((TextView) statsView.findViewById(R.id.tvStatsRides)).setText(getString(R.string.stats_rides_fmt, rides.size()));
-        ((TextView) statsView.findViewById(R.id.tvStatsBest)).setText(getString(R.string.stats_best_fmt, repo.maxDistanceM() / 1000));
+        TextView total = statsView.findViewById(R.id.tvStatsTotal);
+        TextView count = statsView.findViewById(R.id.tvStatsRides);
+        TextView best = statsView.findViewById(R.id.tvStatsBest);
+        total.setText(getString(R.string.stats_total_fmt, repo.totalDistanceM() / 1000));
+        count.setText(getString(R.string.stats_rides_fmt, rides.size()));
+        best.setText(getString(R.string.stats_best_fmt, repo.maxDistanceM() / 1000));
+        // 三个指标依次淡入，和柱状图的逐条生长同一个节奏。
+        TextView[] cards = {total, count, best};
+        int fast = getResources().getInteger(R.integer.motion_fast);
+        for (int i = 0; i < cards.length; i++) {
+            cards[i].animate().cancel();
+            cards[i].setAlpha(0.4f);
+            cards[i].animate().alpha(1f).setStartDelay(i * 60L).setDuration(fast)
+                    .setInterpolator(new android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f))
+                    .start();
+        }
         tvStatsEmpty.setVisibility(rides.isEmpty() ? View.VISIBLE : View.GONE);
         com.example.c2monitor.ui.ChartView chart = statsView.findViewById(R.id.statsChart);
         chart.setUnit("km");
-        java.util.List<Double> values = new java.util.ArrayList<>();
         java.util.List<RideRepository.RideSummary> chronological = new java.util.ArrayList<>(rides);
-        java.util.Collections.reverse(chronological); // 时间正序，柱状图从左到右
+        java.util.Collections.reverse(chronological); // 时间正序，柱状图从上到下
+        ((TextView) statsView.findViewById(R.id.tvStatsChartTitle)).setText(
+                com.example.c2monitor.domain.ChartLayout.aggregateByMonth(chronological.size())
+                        ? R.string.stats_chart_title_month : R.string.stats_chart_title_ride);
+        java.util.List<Double> values = new java.util.ArrayList<>();
         java.util.List<String> labels = new java.util.ArrayList<>();
-        for (RideRepository.RideSummary r : chronological) {
-            values.add(r.distanceM / 1000);
-            labels.add(new java.text.SimpleDateFormat("MM-dd", Locale.US).format(new java.util.Date(r.startMs)));
+        if (com.example.c2monitor.domain.ChartLayout.aggregateByMonth(chronological.size())) {
+            // 数据多了自动按月份汇总：一根柱 = 一个月总里程，一屏可读。
+            java.util.LinkedHashMap<String, Double> byMonth = new java.util.LinkedHashMap<>();
+            for (RideRepository.RideSummary r : chronological) {
+                String key = new java.text.SimpleDateFormat("yyyy-MM", Locale.US)
+                        .format(new java.util.Date(r.startMs));
+                double sum = byMonth.containsKey(key) ? byMonth.get(key) : 0d;
+                byMonth.put(key, sum + r.distanceM / 1000);
+            }
+            for (java.util.Map.Entry<String, Double> e : byMonth.entrySet()) {
+                values.add(e.getValue());
+                labels.add(e.getKey().substring(2));
+            }
+        } else {
+            java.text.SimpleDateFormat fmt = new java.text.SimpleDateFormat("MM-dd", Locale.US);
+            for (RideRepository.RideSummary r : chronological) {
+                values.add(r.distanceM / 1000);
+                labels.add(fmt.format(new java.util.Date(r.startMs)));
+            }
         }
         chart.setHorizontalBars(values, labels);
     }
@@ -521,20 +916,28 @@ public class MainActivity extends Activity {
         Button[] tabs = {findViewById(R.id.tabLive), findViewById(R.id.tabHistory), findViewById(R.id.tabStats)};
         for (int i = 0; i < tabs.length; i++) {
             boolean active = i == index;
-            tabs[i].setElevation(0f); // 去掉平台 Button 的默认投影，避免圆角底外出现方形阴影
-            if (active) {
-                tabs[i].setBackgroundResource(R.drawable.bg_tab_active);
-                tabs[i].setTextColor(getColorCompat(R.color.surface));
-            } else {
-                tabs[i].setBackgroundColor(getColorCompat(R.color.surface));
-                tabs[i].setTextColor(getColorCompat(R.color.text_primary));
+            tabs[i].setElevation(0f);
+            tabs[i].setActivated(active);
+            tabs[i].setSelected(active);
+            int color = getColorCompat(active ? R.color.brand_primary : R.color.text_secondary);
+            tabs[i].setTextColor(color);
+            // 图标默认是品牌绿，未选中时必须跟着文字一起变灰，否则是“绿图标 + 灰文字”。
+            for (android.graphics.drawable.Drawable d : tabs[i].getCompoundDrawables()) {
+                if (d != null) d.mutate().setTint(color);
             }
         }
         tabContainer.removeAllViews();
         tabContainer.addView(view);
+        // 切页：淡入 + 轻微上移；时长与全局动效令牌一致，不再“傻快”。
+        int motion = getResources().getInteger(R.integer.motion_standard);
         Animation fade = new AlphaAnimation(0f, 1f);
-        fade.setDuration(180);
+        fade.setDuration(motion);
+        fade.setInterpolator(new android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f));
         view.startAnimation(fade);
+        view.setTranslationY(12f * getResources().getDisplayMetrics().density);
+        view.animate().translationY(0f).setDuration(motion)
+                .setInterpolator(new android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f))
+                .start();
     }
 
     private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_SHORT).show(); }

@@ -11,31 +11,38 @@
     <string name="tab_stats">统计</string>
 
     <!-- 实时页 -->
-    <string name="status_disconnected">状态：未连接</string>
+    <string name="status_connected">已连接</string>
+    <string name="status_disconnected">未连接</string>
     <string name="gps_waiting">GPS：等待定位…</string>
     <string name="btn_finish">结束并保存</string>
     <string name="btn_settings">设置</string>
-    <string name="battery_label">电量</string>
-    <string name="speed_label">速度</string>
     <string name="trip_label">本次里程</string>
     <string name="time_label">记录时长</string>
     <string name="btn_record">开始记录</string>
     <string name="btn_record_pause">暂停记录</string>
     <string name="btn_record_resume">继续记录</string>
-    <string name="placeholder_battery">电量\n--</string>
-    <string name="placeholder_speed">速度\n-- km/h</string>
-    <string name="placeholder_trip">本次里程\n0.00 km</string>
-    <string name="placeholder_time">记录时长\n00:00:00</string>
+    <string name="speed_placeholder_value">--</string>
+    <string name="unit_kmh">km/h</string>
+    <string name="battery_pct">电量 %1$d%%</string>
+    <string name="placeholder_trip">0.00 km</string>
+    <string name="placeholder_time">00:00:00</string>
     <string name="extra_initial">脉冲原始值：--  |  平均速度：-- km/h</string>
-    <string name="live_extra">脉冲原始值：%1$s  |  平均速度：%2$.1f km/h</string>
     <string name="no_active_ride">当前没有正在进行的骑行</string>
     <string name="need_connect_to_record">请先连接 C2 车辆后再开始记录</string>
-    <string name="perm_denied_status">状态：权限未授予，请在系统设置中允许附近的设备、位置和通知</string>
+    <string name="perm_denied_status">权限未授予，请在系统设置中允许附近的设备、位置和通知</string>
     <string name="perm_denied_toast">权限未授予，无法扫描 BLE</string>
 
     <!-- 历史页 -->
     <string name="history_title">历史记录</string>
     <string name="history_empty">还没有骑行记录。完成一次骑行后，记录会保存在本机。</string>
+    <string name="live_idle_hint">等待连接车辆…\n连接后这里会显示速度、里程和时长</string>
+    <string name="debug_sim_started">开始模拟数据</string>
+    <string name="debug_sim_running">模拟数据进行中</string>
+    <string name="debug_sim_gps">模拟 GPS：已定位（调试）</string>
+    <string name="debug_sim_status">模拟连接中</string>
+    <string name="debug_sim_stopped">已停止模拟</string>
+    <string name="btn_debug_stop">停止模拟（调试）</string>
+    <string name="btn_debug_sim">模拟数据（调试）</string>
     <string name="btn_demo_ride">生成示例骑行（调试）</string>
     <string name="delete">删除</string>
     <string name="delete_title">删除骑行记录</string>
@@ -48,41 +55,45 @@
 
     <!-- 统计页 -->
     <string name="stats_title">数据统计</string>
-    <string name="stats_subtitle">本机离线汇总 · 不含云端数据</string>
-    <string name="stats_total">累计里程\n0.00 km</string>
-    <string name="stats_rides">骑行次数\n0</string>
-    <string name="stats_best">单次最长\n-- km</string>
-    <string name="stats_total_fmt">累计里程\n%.2f km</string>
-    <string name="stats_rides_fmt">骑行次数\n%d</string>
-    <string name="stats_best_fmt">单次最长\n%.2f km</string>
-    <string name="stats_chart_title">每次骑行里程</string>
+    <string name="stats_total_label">累计里程</string>
+    <string name="stats_total_value">0.00 km</string>
+    <string name="stats_rides_label">骑行次数</string>
+    <string name="stats_rides_value">0</string>
+    <string name="stats_best_label">单次最长</string>
+    <string name="stats_best_value">-- km</string>
+    <string name="stats_total_fmt">%.2f km</string>
+    <string name="stats_rides_fmt">%d</string>
+    <string name="stats_best_fmt">%.2f km</string>
+    <string name="stats_chart_title_ride">每次骑行里程</string>
+    <string name="stats_chart_title_month">每月骑行里程</string>
     <string name="stats_empty">累计数据将在有骑行记录后显示。</string>
 
     <!-- 骑行总结页 -->
     <string name="summary_title">骑行总结</string>
+    <string name="summary_unavailable">该骑行记录不存在或已被删除。请返回历史页重试。</string>
+    <string name="action_back">返回</string>
     <string name="summary_chart_title">速度与电量曲线</string>
-    <string name="summary_track_title">轨迹示意（离线，无地图瓦片）</string>
+    <string name="summary_track_title">骑行轨迹</string>
     <string name="replay_not_started">回放：未开始</string>
     <string name="btn_replay">播放轨迹</string>
     <string name="btn_replay_speed">倍速 1×</string>
-    <string name="btn_replay_speed_fmt">倍速 %.0f×</string>
+    <string name="btn_replay_speed_fmt">倍速 %1$.0f×</string>
     <string name="btn_replay_pause">暂停回放</string>
     <string name="btn_replay_restart">重新播放</string>
     <string name="replay_no_points">回放：无足够轨迹点</string>
     <string name="replay_finished">回放：已结束</string>
-    <string name="replay_info">回放：速度 %1$.1f km/h ｜ 电量 %2$d%%</string>
-    <string name="export_title">导出记录（生成本机文件）</string>
+    <string name="replay_info_no_battery">回放：速度 %1$4.1f km/h ｜ 电量 --</string>
+    <string name="replay_info">回放：速度 %1$4.1f km/h ｜ 电量 %2$3d%%</string>
     <string name="btn_export_csv">导出 CSV 文件</string>
     <string name="btn_export_gpx">导出 GPX 文件</string>
-    <string name="summary_moving">移动时长\n%s</string>
-    <string name="summary_elapsed">记录时长\n%s</string>
-    <string name="summary_avg_moving">移动均速\n%.1f km/h</string>
-    <string name="summary_avg_elapsed">经过均速\n%.1f km/h</string>
-    <string name="summary_max">最高速度：%1$.1f km/h  |  数据来源：%2$s</string>
-    <string name="source_none">NONE</string>
-    <string name="source_ble">BLE</string>
-    <string name="source_gps">GPS</string>
-    <string name="source_mixed">MIXED</string>
+    <string name="summary_moving">移动时长</string>
+    <string name="summary_duration_value">%s</string>
+    <string name="summary_elapsed">记录时长</string>
+    <string name="summary_avg_moving">移动均速</string>
+    <string name="summary_speed_value">%.1f km/h</string>
+    <string name="summary_avg_elapsed">全程均速</string>
+    <string name="summary_max_label">最高速度</string>
+    
 
     <!-- 设置页 -->
     <string name="settings_title">设置</string>
@@ -118,36 +129,37 @@
     <string name="notif_action_finish">结束</string>
     <string name="notif_action_continue">继续骑行</string>
 
-    <!-- 服务状态条（状态：…） -->
-    <string name="st_wait_permission">状态：等待蓝牙权限</string>
-    <string name="st_bt_off">状态：请先开启手机蓝牙</string>
-    <string name="st_scan_unavailable">状态：扫描不可用</string>
-    <string name="st_scanning">状态：扫描中…</string>
-    <string name="st_no_vehicle_retry">状态：未发现车辆，15 秒后重试</string>
-    <string name="st_reconnecting">状态：重连中（第 %1$d 次）…</string>
-    <string name="st_rescan">状态：重新扫描车辆…</string>
-    <string name="st_connecting">状态：连接中…</string>
-    <string name="st_connected_discover">状态：已连接，发现服务…</string>
-    <string name="st_disconnected">状态：断开，正在重连…</string>
-    <string name="st_service_mismatch">状态：服务不匹配</string>
-    <string name="st_monitoring">状态：监控中</string>
-    <string name="st_away_finish">状态：已远离车辆，自动结束并保存</string>
-    <string name="st_disconnect_finish">状态：蓝牙断开 20 秒，自动结束并保存</string>
-    <string name="st_auto_start">状态：检测到骑行，自动开始记录</string>
-    <string name="st_not_connected_start">状态：未连接 C2，不能开始记录</string>
-    <string name="st_not_connected_resume">状态：未连接 C2，无法继续</string>
-    <string name="st_keep_riding">状态：继续骑行，自动结束计时已重置</string>
-    <string name="st_stop_pending">状态：停稳 %1$d 分钟，%2$d 秒后自动结束</string>
+    <!-- 服务状态条：文案直接写动作，不再重复状态前缀 -->
+    <string name="st_wait_permission">等待蓝牙权限</string>
+    <string name="st_bt_off">请先开启手机蓝牙</string>
+    <string name="st_scan_unavailable">扫描不可用</string>
+    <string name="st_scanning">扫描中…</string>
+    <string name="st_no_vehicle_retry">未发现车辆，15 秒后重试</string>
+    <string name="st_reconnecting_short">重连中</string>
+    <string name="st_reconnecting">重连中（第 %1$d 次）…</string>
+    <string name="st_rescan">重新扫描车辆…</string>
+    <string name="st_connecting">连接中…</string>
+    <string name="st_connected_discover">已连接，发现服务…</string>
+    <string name="st_disconnected">断开，正在重连…</string>
+    <string name="st_service_mismatch">服务不匹配</string>
+    <string name="st_monitoring">监控中</string>
+    <string name="st_away_finish">已远离车辆，自动结束并保存</string>
+    <string name="st_disconnect_finish">蓝牙断开 20 秒，自动结束并保存</string>
+    <string name="st_auto_start">检测到骑行，自动开始记录</string>
+    <string name="st_not_connected_start">未连接 C2，不能开始记录</string>
+    <string name="st_not_connected_resume">未连接 C2，无法继续</string>
+    <string name="st_keep_riding">继续骑行，自动结束计时已重置</string>
+    <string name="st_stop_pending">停稳 %1$d 分钟，%2$d 秒后自动结束</string>
 
     <!-- 图表 -->
     <string name="chart_peak">峰值 %1$.1f km/h</string>
-    <string name="chart_legend_speed">■ 速度</string>
-    <string name="chart_legend_battery">■ 电量</string>
+    <string name="chart_legend_speed">速度 km/h</string>
+    <string name="chart_legend_battery">电量 %</string>
+    <string name="chart_battery_none">电量未知</string>
+    <string name="chart_battery_only">电量 %1$d%%</string>
+    <string name="chart_battery_range">电量 %1$d%% → %2$d%%</string>
     <string name="chart_empty">暂无数据</string>
-    <string name="chart_battery_start">起始电量</string>
-    <string name="chart_battery_end">结束电量</string>
-    <string name="chart_battery_single">电量</string>
-    <string name="chart_minute">%.1f分</string>
+    <string name="chart_minute">%.0f分</string>
     <string name="chart_minute_short">%.0f分</string>
 
     <!-- GPS 状态 -->
@@ -156,6 +168,8 @@
     <!-- 轨迹 -->
     <string name="track_no_gps">本次骑行没有 GPS 轨迹</string>
     <string name="track_not_enough">GPS 点不足，无法绘制路线</string>
+    <string name="track_start_label">起点</string>
+    <string name="track_end_label">终点</string>
 
     <!-- 导出 -->
     <string name="export_no_samples">该骑行没有采样数据</string>
@@ -188,7 +202,6 @@
     <string name="backup_validating">正在校验备份文件…</string>
     <string name="backup_merging">正在合并骑行记录…</string>
     <string name="backup_done_fmt">备份完成：%1$d 次骑行，%2$d 条采样</string>
-    <string name="backup_failed">备份失败：%s</string>
     <string name="backup_busy">请先完成当前备份或恢复</string>
     <string name="backup_finish_ride">请先结束当前骑行，再导入备份</string>
     <string name="backup_import_title">备份摘要与合并选择</string>
@@ -202,27 +215,19 @@
     <string name="backup_use_language">语言（应用后重建页面）</string>
     <string name="backup_use_auto_record">自动记录开关</string>
     <string name="backup_not_included">备份未包含</string>
-    <string name="backup_keep_current">保留当前</string>
     <string name="backup_confirm_merge">确认合并</string>
     <string name="backup_result_fmt">新增 %1$d 次骑行 · %2$d 条采样\n跳过重复 %3$d · 跳过冲突 %4$d · 另存副本 %5$d</string>
     <string name="backup_settings_partial">记录已合并，但部分设置应用失败，请到设置页核对</string>
     <string name="backup_import_failed">导入失败：%s</string>
-    <string name="backup_corrupt">备份校验失败，未修改任何数据</string>
-    <string name="backup_applied_fmt">已应用 %d 项设置</string>
     <string name="backup_file_name">C2-Monitor-backup-%s.zip</string>
     <string name="backup_date_fmt">yyyy-MM-dd_HHmmss</string>
     <string name="backup_cancel">取消</string>
 
     <!-- 其他 -->
     <string name="ride_saved">骑行已保存</string>
-    <string name="live_battery">%1$s\n%2$d%%</string>
-    <string name="live_speed">%1$s\n%2$.1f km/h</string>
-    <string name="live_trip">%1$s\n%2$.2f km</string>
-    <string name="live_time">%1$s\n%2$s</string>
     <string name="live_extra_fmt">%1$s%2$s  |  %3$s%4$.1f km/h</string>
     <string name="label_pulse_raw">脉冲原始值：</string>
     <string name="label_avg_speed">平均速度：</string>
-    <string name="trigger_sep"> · </string>
     <string name="log_kill_recovery">进程恢复：按最后样本时间自动结束（被杀空档不计入）</string>
     <string name="log_reconnect_failed">重连失败: %s</string>
     <string name="log_direct_failed">直连重试失败，重新扫描</string>
@@ -233,14 +238,13 @@
     <string name="log_discover_failed">服务发现失败 status=%1$d</string>
     <string name="rule_disconnect">蓝牙断开：连续断连 %d 秒自动结束并保存当前记录</string>
     <string name="rule_source">速度来源：仅取车辆蓝牙速度；GPS 只用于轨迹与停稳/远离判定，不参与里程</string>
-    <string name="st_bind_scanning">状态：正在扫描附近的车辆…</string>
-    <string name="st_bind_select">状态：请选择要绑定的车辆</string>
-    <string name="st_bound">状态：已绑定车辆</string>
+    <string name="st_bind_scanning">正在扫描附近的车辆…</string>
+    <string name="st_bind_select">请选择要绑定的车辆</string>
+    <string name="st_bound">已绑定车辆</string>
     <string name="bind_title">选择要绑定的车辆</string>
     <string name="bind_empty">未发现车辆。请确认车辆已上电、蓝牙已开启，然后重试。</string>
     <string name="bind_rescan">重新扫描</string>
     <string name="bind_cancel">取消</string>
-    <string name="bind_unbound_hint">尚未绑定车辆</string>
     <string name="settings_binding">车辆绑定</string>
     <string name="settings_bound_to">已绑定：%1$s</string>
     <string name="settings_unbound">未绑定任何车辆</string>
@@ -250,8 +254,8 @@
     <string name="unbind_positive">解绑</string>
     <string name="unbind_cancel">取消</string>
     <string name="btn_scan_bind">扫描绑定</string>
-    <string name="st_bind_cancelled">状态：已取消选择车辆</string>
-    <string name="st_bind_timeout">状态：所选车辆未返回数据，已取消绑定</string>
+    <string name="st_bind_cancelled">已取消选择车辆</string>
+    <string name="st_bind_timeout">所选车辆未返回数据，已取消绑定</string>
     <string name="bind_scanning_msg">正在扫描附近的车辆…
 请确认车辆已上电、蓝牙已开启。</string>
     <string name="bind_connecting_msg">正在连接所选车辆…</string>

@@ -1,5 +1,6 @@
 package com.example.c2monitor.service;
 
+import android.annotation.SuppressLint;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -43,6 +44,7 @@ import java.util.UUID;
  * 前台记录服务：BLE 只读订阅 + GPS + 1Hz 骑行记录。
  * 保持原仪表的扫描/连接/订阅/5s 重连/15s 扫描超时语义；只增加记录，不写车辆。
  */
+@SuppressLint("MissingPermission")
 public class RideRecorderService extends Service {
     /** 同进程内标记服务是否已运行，避免改设置时被动拉起定位/扫描。 */
     public static boolean isRunning;
@@ -106,6 +108,7 @@ public class RideRecorderService extends Service {
     private boolean scanning;
     private boolean bindScanning;        // 未绑定：扫描并把候选车广播给界面供用户选择
     private boolean bindCancelled;       // 用户主动取消选择，未显式重扫前不再自动扫描
+    private String lastStatusText;       // 最近一次状态文案，供 QUERY_STATE 补发
     private volatile String pendingBindAddress;   // 用户已选、等待收到数据后确认绑定
     private volatile String pendingBindName;
     private final java.util.LinkedHashMap<String, String> scanHits = new java.util.LinkedHashMap<>();
@@ -220,6 +223,7 @@ public class RideRecorderService extends Service {
                 // 前台恢复时主动同步：Activity 可能错过了自动开始的状态广播。
                 emitState();
                 emitConnection();
+                emitLastStatus();
                 emitTelemetry();
                 emitBindingState();
                 // 未绑定：界面回来时确保扫描在进行、并把已有候选再广播一次（注册接收器前可能错过）。
@@ -611,6 +615,8 @@ public class RideRecorderService extends Service {
         connectAttemptGatt = null;
         deviceConnected = false;
         targetAddress = null;
+        // 必须主动广播：GATT 已置空，断开回调会被丢弃，界面否则一直停在“已连接”的数据区。
+        emitConnection();
     }
 
     private void onBindScanTimeout() {
@@ -719,7 +725,7 @@ public class RideRecorderService extends Service {
     }
 
     private void emitScanResults() {
-        Intent i = new Intent(ACTION_TELEMETRY);
+        Intent i = telemetryIntent();
         i.putExtra(EXTRA_EVENT, EVENT_SCAN_RESULTS);
         i.putStringArrayListExtra(EXTRA_SCAN_NAMES, new java.util.ArrayList<>(scanHits.values()));
         i.putStringArrayListExtra(EXTRA_SCAN_ADDRESSES, new java.util.ArrayList<>(scanHits.keySet()));
@@ -727,7 +733,7 @@ public class RideRecorderService extends Service {
     }
 
     private void emitBindingState() {
-        Intent i = new Intent(ACTION_TELEMETRY);
+        Intent i = telemetryIntent();
         i.putExtra(EXTRA_EVENT, EVENT_BOUND);
         String addr = com.example.c2monitor.data.DeviceBinding.getAddress(this);
         i.putExtra(EXTRA_BIND_ADDRESS, addr == null ? "" : addr);
@@ -1249,7 +1255,7 @@ public class RideRecorderService extends Service {
     }
 
     private void emitTelemetry() {
-        Intent i = new Intent(ACTION_TELEMETRY);
+        Intent i = telemetryIntent();
         i.putExtra(EXTRA_EVENT, EVENT_FRAME);
         i.putExtra(EXTRA_BATTERY, lastBattery);
         i.putExtra(EXTRA_SPEED, lastSpeed);
@@ -1271,22 +1277,33 @@ public class RideRecorderService extends Service {
     }
 
     private void emitStatus(String s) {
+        lastStatusText = s; // QUERY_STATE 用它补发，界面重建后不会停在默认“未连接”
         updateNotification(); // 状态变化即时刷新通知栏（含连接状态）
-        Intent i = new Intent(ACTION_TELEMETRY);
+        Intent i = telemetryIntent();
         i.putExtra(EXTRA_EVENT, EVENT_STATUS);
         i.putExtra(EXTRA_STATUS, s);
         sendBroadcast(i);
     }
 
+    /** 补发最近一次状态：Activity 重建/回前台时状态文案与扫描动画靠它校准。 */
+    private void emitLastStatus() {
+        if (lastStatusText != null) emitStatus(lastStatusText);
+    }
+
+    /** 同进程内广播：显式限定包名，避免隐式广播被其他应用接收。 */
+    private Intent telemetryIntent() {
+        return new Intent(ACTION_TELEMETRY).setPackage(getPackageName());
+    }
+
     private void emitLog(String s) {
-        Intent i = new Intent(ACTION_TELEMETRY);
+        Intent i = telemetryIntent();
         i.putExtra(EXTRA_EVENT, "log");
         i.putExtra(EXTRA_LOG, s);
         sendBroadcast(i);
     }
 
     private void emitConnection() {
-        Intent i = new Intent(ACTION_TELEMETRY);
+        Intent i = telemetryIntent();
         i.putExtra(EXTRA_EVENT, EVENT_CONNECTION);
         i.putExtra(EXTRA_CONNECTED, deviceConnected);
         sendBroadcast(i);
@@ -1294,7 +1311,7 @@ public class RideRecorderService extends Service {
 
     private void emitState() {
         recordingNow = state == RecordingState.RECORDING || state == RecordingState.PAUSED;
-        Intent i = new Intent(ACTION_TELEMETRY);
+        Intent i = telemetryIntent();
         i.putExtra(EXTRA_EVENT, EVENT_STATE);
         i.putExtra(EXTRA_STATE, state.name());
         sendBroadcast(i);

@@ -161,7 +161,9 @@ public final class BackupJson {
             try {
                 if (integer) return Long.valueOf(token);
                 double value = Double.parseDouble(token);
-                if (!Double.isFinite(value)) throw new IOException("non-finite number");
+                // 显式判 NaN/Infinity：Java 8 的 isFinite 是 API 24 才有的方法，
+                // minSdk 23 上会在恢复备份解析数字时抛 NoSuchMethodError。
+                if (Double.isNaN(value) || Double.isInfinite(value)) throw new IOException("non-finite number");
                 return value;
             } catch (NumberFormatException e) { throw new IOException("bad number"); }
         }

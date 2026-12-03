@@ -11,31 +11,38 @@
     <string name="tab_stats">Stats</string>
 
     <!-- Live -->
-    <string name="status_disconnected">Status: Not connected</string>
+    <string name="status_connected">Connected</string>
+    <string name="status_disconnected">Not connected</string>
     <string name="gps_waiting">GPS: Waiting for fix…</string>
     <string name="btn_finish">Finish &amp; save</string>
     <string name="btn_settings">Settings</string>
-    <string name="battery_label">Battery</string>
-    <string name="speed_label">Speed</string>
     <string name="trip_label">Trip distance</string>
     <string name="time_label">Record time</string>
     <string name="btn_record">Start recording</string>
     <string name="btn_record_pause">Pause recording</string>
     <string name="btn_record_resume">Resume recording</string>
-    <string name="placeholder_battery">Battery\n--</string>
-    <string name="placeholder_speed">Speed\n-- km/h</string>
-    <string name="placeholder_trip">Trip distance\n0.00 km</string>
-    <string name="placeholder_time">Record time\n00:00:00</string>
+    <string name="speed_placeholder_value">--</string>
+    <string name="unit_kmh">km/h</string>
+    <string name="battery_pct">Battery %1$d%%</string>
+    <string name="placeholder_trip">0.00 km</string>
+    <string name="placeholder_time">00:00:00</string>
     <string name="extra_initial">Raw pulse: --  |  Avg speed: -- km/h</string>
-    <string name="live_extra">Raw pulse: %1$s  |  Avg speed: %2$.1f km/h</string>
     <string name="no_active_ride">No ride in progress</string>
     <string name="need_connect_to_record">Connect to the C2 bike before recording</string>
-    <string name="perm_denied_status">Status: Permissions missing — allow Nearby devices, Location and Notifications in system settings</string>
+    <string name="perm_denied_status">Permissions missing — allow Nearby devices, Location and Notifications in system settings</string>
     <string name="perm_denied_toast">Permissions missing; cannot scan BLE</string>
 
     <!-- History -->
     <string name="history_title">Ride history</string>
     <string name="history_empty">No rides yet. Completed rides are saved on this device.</string>
+    <string name="live_idle_hint">Waiting for the bike…\nSpeed, distance and time appear here once connected</string>
+    <string name="debug_sim_started">Simulation started</string>
+    <string name="debug_sim_running">Simulation already running</string>
+    <string name="debug_sim_gps">Simulated GPS: fixed (debug)</string>
+    <string name="debug_sim_status">Simulated connection</string>
+    <string name="debug_sim_stopped">Simulation stopped</string>
+    <string name="btn_debug_stop">Stop simulation (debug)</string>
+    <string name="btn_debug_sim">Simulate data (debug)</string>
     <string name="btn_demo_ride">Generate demo ride (debug)</string>
     <string name="delete">Delete</string>
     <string name="delete_title">Delete ride</string>
@@ -48,41 +55,45 @@
 
     <!-- Stats -->
     <string name="stats_title">Statistics</string>
-    <string name="stats_subtitle">On-device offline summary · No cloud data</string>
-    <string name="stats_total">Total distance\n0.00 km</string>
-    <string name="stats_rides">Rides\n0</string>
-    <string name="stats_best">Longest ride\n-- km</string>
-    <string name="stats_total_fmt">Total distance\n%.2f km</string>
-    <string name="stats_rides_fmt">Rides\n%d</string>
-    <string name="stats_best_fmt">Longest ride\n%.2f km</string>
-    <string name="stats_chart_title">Distance per ride</string>
+    <string name="stats_total_label">Total distance</string>
+    <string name="stats_total_value">0.00 km</string>
+    <string name="stats_rides_label">Rides</string>
+    <string name="stats_rides_value">0</string>
+    <string name="stats_best_label">Longest ride</string>
+    <string name="stats_best_value">-- km</string>
+    <string name="stats_total_fmt">%.2f km</string>
+    <string name="stats_rides_fmt">%d</string>
+    <string name="stats_best_fmt">%.2f km</string>
+    <string name="stats_chart_title_ride">Distance per ride</string>
+    <string name="stats_chart_title_month">Distance per month</string>
     <string name="stats_empty">Summary appears once you have ride records.</string>
 
     <!-- Ride summary -->
     <string name="summary_title">Ride summary</string>
+    <string name="summary_unavailable">This ride is unavailable or was deleted. Return to History and try again.</string>
+    <string name="action_back">Back</string>
     <string name="summary_chart_title">Speed and battery curves</string>
-    <string name="summary_track_title">Track sketch (offline, no map tiles)</string>
+    <string name="summary_track_title">Ride track</string>
     <string name="replay_not_started">Replay: Not started</string>
     <string name="btn_replay">Play track</string>
     <string name="btn_replay_speed">Speed 1×</string>
-    <string name="btn_replay_speed_fmt">Speed %.0f×</string>
+    <string name="btn_replay_speed_fmt">Speed %1$.0f×</string>
     <string name="btn_replay_pause">Pause replay</string>
     <string name="btn_replay_restart">Replay again</string>
     <string name="replay_no_points">Replay: Not enough track points</string>
     <string name="replay_finished">Replay: Finished</string>
-    <string name="replay_info">Replay: speed %1$.1f km/h | battery %2$d%%</string>
-    <string name="export_title">Export ride (local files)</string>
+    <string name="replay_info_no_battery">Replay: speed %1$4.1f km/h | battery --</string>
+    <string name="replay_info">Replay: speed %1$4.1f km/h | battery %2$3d%%</string>
     <string name="btn_export_csv">Export CSV file</string>
     <string name="btn_export_gpx">Export GPX file</string>
-    <string name="summary_moving">Moving time\n%s</string>
-    <string name="summary_elapsed">Record time\n%s</string>
-    <string name="summary_avg_moving">Avg (moving)\n%.1f km/h</string>
-    <string name="summary_avg_elapsed">Avg (elapsed)\n%.1f km/h</string>
-    <string name="summary_max">Top speed: %1$.1f km/h  |  Source: %2$s</string>
-    <string name="source_none">NONE</string>
-    <string name="source_ble">BLE</string>
-    <string name="source_gps">GPS</string>
-    <string name="source_mixed">MIXED</string>
+    <string name="summary_moving">Moving time</string>
+    <string name="summary_duration_value">%s</string>
+    <string name="summary_elapsed">Elapsed time</string>
+    <string name="summary_avg_moving">Moving average</string>
+    <string name="summary_speed_value">%.1f km/h</string>
+    <string name="summary_avg_elapsed">Overall average</string>
+    <string name="summary_max_label">Top speed</string>
+    
 
     <!-- Settings -->
     <string name="settings_title">Settings</string>
@@ -119,35 +130,36 @@
     <string name="notif_action_continue">Keep riding</string>
 
     <!-- Service status lines -->
-    <string name="st_wait_permission">Status: Waiting for Bluetooth permission</string>
-    <string name="st_bt_off">Status: Turn on Bluetooth</string>
-    <string name="st_scan_unavailable">Status: Scanner unavailable</string>
-    <string name="st_scanning">Status: Scanning…</string>
-    <string name="st_no_vehicle_retry">Status: No bike found, retrying in 15 s</string>
-    <string name="st_reconnecting">Status: Reconnecting (attempt %1$d)…</string>
-    <string name="st_rescan">Status: Rescanning for bike…</string>
-    <string name="st_connecting">Status: Connecting…</string>
-    <string name="st_connected_discover">Status: Connected, discovering services…</string>
-    <string name="st_disconnected">Status: Disconnected, reconnecting…</string>
-    <string name="st_service_mismatch">Status: Service mismatch</string>
-    <string name="st_monitoring">Status: Monitoring</string>
-    <string name="st_away_finish">Status: Left the bike — saving ride</string>
-    <string name="st_disconnect_finish">Status: Bluetooth disconnected for 20 s — saving ride</string>
-    <string name="st_auto_start">Status: Riding detected, auto-starting recording</string>
-    <string name="st_not_connected_start">Status: Not connected to C2 — cannot start</string>
-    <string name="st_not_connected_resume">Status: Not connected to C2 — cannot resume</string>
-    <string name="st_keep_riding">Status: Continuing ride; auto-stop timer reset</string>
-    <string name="st_stop_pending">Status: Stopped for %1$d min, saving in %2$d s</string>
+    <string name="st_wait_permission">Waiting for Bluetooth permission</string>
+    <string name="st_bt_off">Turn on Bluetooth</string>
+    <string name="st_scan_unavailable">Scanner unavailable</string>
+    <string name="st_scanning">Scanning…</string>
+    <string name="st_no_vehicle_retry">No bike found, retrying in 15 s</string>
+    <string name="st_reconnecting_short">Reconnecting</string>
+    <string name="st_reconnecting">Reconnecting (attempt %1$d)…</string>
+    <string name="st_rescan">Rescanning for bike…</string>
+    <string name="st_connecting">Connecting…</string>
+    <string name="st_connected_discover">Connected, discovering services…</string>
+    <string name="st_disconnected">Disconnected, reconnecting…</string>
+    <string name="st_service_mismatch">Service mismatch</string>
+    <string name="st_monitoring">Monitoring</string>
+    <string name="st_away_finish">Left the bike — saving ride</string>
+    <string name="st_disconnect_finish">Bluetooth disconnected for 20 s — saving ride</string>
+    <string name="st_auto_start">Riding detected, auto-starting recording</string>
+    <string name="st_not_connected_start">Not connected to C2 — cannot start</string>
+    <string name="st_not_connected_resume">Not connected to C2 — cannot resume</string>
+    <string name="st_keep_riding">Continuing ride; auto-stop timer reset</string>
+    <string name="st_stop_pending">Stopped for %1$d min, saving in %2$d s</string>
 
     <!-- Chart -->
     <string name="chart_peak">Peak %1$.1f km/h</string>
-    <string name="chart_legend_speed">■ Speed</string>
-    <string name="chart_legend_battery">■ Battery</string>
+    <string name="chart_legend_speed">Speed km/h</string>
+    <string name="chart_legend_battery">Battery %</string>
+    <string name="chart_battery_none">Battery unknown</string>
+    <string name="chart_battery_only">Battery %1$d%%</string>
+    <string name="chart_battery_range">Battery %1$d%% → %2$d%%</string>
     <string name="chart_empty">No data</string>
-    <string name="chart_battery_start">Start battery</string>
-    <string name="chart_battery_end">End battery</string>
-    <string name="chart_battery_single">Battery</string>
-    <string name="chart_minute">%.1f min</string>
+    <string name="chart_minute">%.0f min</string>
     <string name="chart_minute_short">%.0f min</string>
 
     <!-- GPS -->
@@ -156,6 +168,8 @@
     <!-- Track -->
     <string name="track_no_gps">No GPS track for this ride</string>
     <string name="track_not_enough">Not enough GPS points to draw a route</string>
+    <string name="track_start_label">Start</string>
+    <string name="track_end_label">End</string>
 
     <!-- Export -->
     <string name="export_no_samples">No samples in this ride</string>
@@ -188,7 +202,6 @@
     <string name="backup_validating">Validating backup file…</string>
     <string name="backup_merging">Merging rides…</string>
     <string name="backup_done_fmt">Backup complete: %1$d rides, %2$d samples</string>
-    <string name="backup_failed">Backup failed: %s</string>
     <string name="backup_busy">Finish the current backup or restore first</string>
     <string name="backup_finish_ride">Finish the current ride before importing</string>
     <string name="backup_import_title">Backup summary and merge choices</string>
@@ -202,27 +215,19 @@
     <string name="backup_use_language">Language (rebuilds pages)</string>
     <string name="backup_use_auto_record">Auto-record switch</string>
     <string name="backup_not_included">Not in backup</string>
-    <string name="backup_keep_current">Keep current</string>
     <string name="backup_confirm_merge">Confirm merge</string>
     <string name="backup_result_fmt">Added %1$d rides · %2$d samples\nSkipped duplicates %3$d · conflicts %4$d · copies %5$d</string>
     <string name="backup_settings_partial">Rides merged, but some settings could not be applied. Check Settings.</string>
     <string name="backup_import_failed">Import failed: %s</string>
-    <string name="backup_corrupt">Backup validation failed. No data was changed.</string>
-    <string name="backup_applied_fmt">Applied %d settings</string>
     <string name="backup_file_name">C2-Monitor-backup-%s.zip</string>
     <string name="backup_date_fmt">yyyy-MM-dd_HHmmss</string>
     <string name="backup_cancel">Cancel</string>
 
     <!-- Other -->
     <string name="ride_saved">Ride saved</string>
-    <string name="live_battery">%1$s\n%2$d%%</string>
-    <string name="live_speed">%1$s\n%2$.1f km/h</string>
-    <string name="live_trip">%1$s\n%2$.2f km</string>
-    <string name="live_time">%1$s\n%2$s</string>
     <string name="live_extra_fmt">%1$s%2$s  |  %3$s%4$.1f km/h</string>
     <string name="label_pulse_raw">Raw pulse: </string>
     <string name="label_avg_speed">Avg speed: </string>
-    <string name="trigger_sep"> · </string>
     <string name="log_kill_recovery">Process recovery: ending at last sample (killed gap excluded)</string>
     <string name="log_reconnect_failed">Reconnect failed: %s</string>
     <string name="log_direct_failed">Direct retry failed, rescanning</string>
@@ -233,14 +238,13 @@
     <string name="log_discover_failed">Service discovery failed status=%1$d</string>
     <string name="rule_disconnect">Bluetooth loss: after %d s continuously disconnected, the ride ends and saves</string>
     <string name="rule_source">Speed source: bike BLE only; GPS is used for track and stop/leave detection, never for distance</string>
-    <string name="st_bind_scanning">Status: Scanning for nearby bikes…</string>
-    <string name="st_bind_select">Status: Select a bike to bind</string>
-    <string name="st_bound">Status: Bike bound</string>
+    <string name="st_bind_scanning">Scanning for nearby bikes…</string>
+    <string name="st_bind_select">Select a bike to bind</string>
+    <string name="st_bound">Bike bound</string>
     <string name="bind_title">Select a bike to bind</string>
     <string name="bind_empty">No bike found. Make sure the bike is powered on and Bluetooth is enabled, then retry.</string>
     <string name="bind_rescan">Rescan</string>
     <string name="bind_cancel">Cancel</string>
-    <string name="bind_unbound_hint">No bike bound yet</string>
     <string name="settings_binding">Bike binding</string>
     <string name="settings_bound_to">Bound to: %1$s</string>
     <string name="settings_unbound">No bike bound</string>
@@ -250,8 +254,8 @@
     <string name="unbind_positive">Unbind</string>
     <string name="unbind_cancel">Cancel</string>
     <string name="btn_scan_bind">Scan &amp; bind</string>
-    <string name="st_bind_cancelled">Status: Bike selection cancelled</string>
-    <string name="st_bind_timeout">Status: Selected bike sent no data; binding cancelled</string>
+    <string name="st_bind_cancelled">Bike selection cancelled</string>
+    <string name="st_bind_timeout">Selected bike sent no data; binding cancelled</string>
     <string name="bind_scanning_msg">Scanning for nearby bikes…
 Make sure the bike is powered on and Bluetooth is enabled.</string>
     <string name="bind_connecting_msg">Connecting to the selected bike…</string>
