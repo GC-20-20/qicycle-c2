@@ -54,6 +54,7 @@ public class SettingsActivity extends Activity {
                 }
             }
         });
+        bindDebugSwitch();
         bindLanguageButtons();
         bindBindingRow();
         backupManager = com.example.c2monitor.backup.BackupManager.get(this);
@@ -107,6 +108,8 @@ public class SettingsActivity extends Activity {
         super.onResume();
         bindBindingRow(); // 绑定可能在本页打开期间变化（选车确认），回来时刷新
         ((android.widget.Switch) findViewById(R.id.switchAutoRecord)).setChecked(repo.isAutoRecordEnabled());
+        ((android.widget.Switch) findViewById(R.id.switchDebug)).setChecked(
+                com.example.c2monitor.debug.DebugSettings.isEnabled(this));
         if (!backupManager.isBusy() && "merged".equals(backupManager.getLastMessage())) {
             com.example.c2monitor.backup.BackupModels.ImportResult result = backupManager.getLastImportResult();
             if (result != null) {
@@ -134,6 +137,13 @@ public class SettingsActivity extends Activity {
             return insets;
         });
         root.requestApplyInsets();
+    }
+
+    private void bindDebugSwitch() {
+        Switch sw = findViewById(R.id.switchDebug);
+        sw.setChecked(com.example.c2monitor.debug.DebugSettings.isEnabled(this));
+        sw.setOnCheckedChangeListener((button, checked) ->
+                com.example.c2monitor.debug.DebugSettings.setEnabled(this, checked));
     }
 
     private void bindBindingRow() {

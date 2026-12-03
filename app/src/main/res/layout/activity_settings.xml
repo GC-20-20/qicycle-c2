@@ -90,6 +90,19 @@
                 android:layout_marginTop="@dimen/space_2" android:layout_width="match_parent" android:layout_height="wrap_content" />
         </LinearLayout>
 
+        <TextView android:text="@string/settings_debug" android:textAppearance="@style/TextAppearance.C2Monitor.TitleSection"
+            android:layout_marginTop="@dimen/space_6" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+        <LinearLayout android:orientation="horizontal" android:gravity="center_vertical"
+            android:background="@drawable/bg_card" android:padding="@dimen/space_4"
+            android:layout_marginTop="@dimen/space_2" android:layout_width="match_parent" android:layout_height="wrap_content">
+            <TextView android:text="@string/settings_debug_desc" android:textAppearance="@style/TextAppearance.C2Monitor.BodyCompact"
+                android:labelFor="@+id/switchDebug"
+                android:layout_weight="1" android:layout_width="0dp" android:layout_height="wrap_content" />
+            <Switch android:id="@+id/switchDebug" android:layout_gravity="center_vertical"
+                android:contentDescription="@string/settings_debug"
+                android:layout_width="wrap_content" android:layout_height="wrap_content" />
+        </LinearLayout>
+
         <TextView android:text="@string/settings_about" android:textAppearance="@style/TextAppearance.C2Monitor.TitleSection"
             android:layout_marginTop="@dimen/space_6" android:layout_width="wrap_content" android:layout_height="wrap_content" />
         <TextView android:text="@string/settings_about_text" android:textAppearance="@style/TextAppearance.C2Monitor.BodyCompact"

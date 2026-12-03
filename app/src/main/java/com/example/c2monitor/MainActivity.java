@@ -43,7 +43,7 @@ public class MainActivity extends Activity {
     private boolean statusBusy;
     private ValueAnimator statusPulse;
     private TextView tvBattery, tvSpeedValue, tvSpeedUnit, tvTrip, tvTime, tvExtra, tvGps, tvHistoryEmpty, tvStatsEmpty;
-    private Button btnRecord, btnDebugStop;
+    private Button btnRecord, btnDebugStop, btnDebugSim, btnDemoRide;
     private View liveData, liveIdle, liveActions;
     private com.example.c2monitor.ui.ScanIndicatorView scanIndicator;
     private boolean liveDataShown = false;
@@ -290,14 +290,16 @@ public class MainActivity extends Activity {
         tvTime = liveView.findViewById(R.id.tvTime);
         tvExtra = liveView.findViewById(R.id.tvExtra);
         tvGps = liveView.findViewById(R.id.tvGps);
-        historyView.findViewById(R.id.btnDemoRide).setOnClickListener(v -> generateDemoRide());
+        btnDemoRide = historyView.findViewById(R.id.btnDemoRide);
+        btnDemoRide.setOnClickListener(v -> generateDemoRide());
         tvHistoryEmpty = historyView.findViewById(R.id.tvHistoryEmpty);
         tvStatsEmpty = statsView.findViewById(R.id.tvStatsEmpty);
         liveData = liveView.findViewById(R.id.liveData);
         liveIdle = liveView.findViewById(R.id.liveIdle);
         liveActions = liveView.findViewById(R.id.liveActions);
         scanIndicator = liveView.findViewById(R.id.scanIndicator);
-        liveView.findViewById(R.id.btnDebugSim).setOnClickListener(v -> startDebugSimulation());
+        btnDebugSim = liveView.findViewById(R.id.btnDebugSim);
+        btnDebugSim.setOnClickListener(v -> startDebugSimulation());
         btnDebugStop = liveView.findViewById(R.id.btnDebugStop);
         btnDebugStop.setOnClickListener(v -> stopDebugSimulation());
         btnRecord = liveView.findViewById(R.id.btnRecord);
@@ -315,6 +317,8 @@ public class MainActivity extends Activity {
             startActivity(new Intent(this, com.example.c2monitor.ui.SettingsActivity.class));
             overridePendingTransition(R.anim.activity_fade_in, R.anim.activity_fade_out);
         });
+
+        applyDebugVisibility();
 
         // 统一走 showTab 完成首屏样式与视图挂载：避免激活项蓝底、其余项系统灰框的首帧不一致。
         showTab(currentTab, liveView);
@@ -335,6 +339,7 @@ public class MainActivity extends Activity {
     @SuppressLint("UnspecifiedRegisterReceiverFlag")
     protected void onResume() {
         super.onResume();
+        applyDebugVisibility();
         fallbackTimer.post(fallbackTick);
         IntentFilter filter = new IntentFilter(RideRecorderService.ACTION_TELEMETRY);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -416,6 +421,20 @@ public class MainActivity extends Activity {
         startServiceAction(RideRecorderService.ACTION_QUERY_STATE);
     }
 
+    /**
+     * 调试总开关：关闭时隐藏全部调试入口；若此时正在模拟，立即停掉。
+     * 设置页在 MainActivity 之外，返回前台时通过 onResume 重新应用。
+     */
+    private void applyDebugVisibility() {
+        boolean enabled = com.example.c2monitor.debug.DebugSettings.isEnabled(this);
+        btnDebugSim.setVisibility(enabled ? View.VISIBLE : View.GONE);
+        btnDemoRide.setVisibility(enabled ? View.VISIBLE : View.GONE);
+        if (!enabled) {
+            if (debugSimulating) stopDebugSimulation();
+            btnDebugStop.setVisibility(View.GONE);
+        }
+    }
+
     private void stopDebugSimulation() {
         if (!debugSimulating) return;
         debugSimulating = false;
@@ -474,6 +493,7 @@ public class MainActivity extends Activity {
 
     /** 调试用模拟数据：车不在身边时也能看到数据区与动效，不写入数据库。 */
     private void startDebugSimulation() {
+        if (!com.example.c2monitor.debug.DebugSettings.isEnabled(this)) return;
         if (debugSimulating) { toast(getString(R.string.debug_sim_running)); return; }
         debugSimulating = true;
         scanIndicator.setScanning(true);
@@ -764,6 +784,7 @@ public class MainActivity extends Activity {
     }
 
     private void generateDemoRide() {
+        if (!com.example.c2monitor.debug.DebugSettings.isEnabled(this)) return;
         if (recording) { toast(getString(R.string.demo_need_finish)); return; }
         com.example.c2monitor.debug.DebugRide.Sample[] samples =
                 com.example.c2monitor.debug.DebugRide.samples();

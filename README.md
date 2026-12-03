@@ -89,7 +89,7 @@ cp app/build/outputs/apk/debug/app-debug.apk out/c2-monitor-debug.apk
 
 ## 回归检查
 
-`app/src/java_check/` 下是纯 Java 断言式检查（无 JUnit 依赖），当前 53 组，编译后逐个运行，全部应输出 `ALL PASS`：
+`app/src/java_check/` 下是纯 Java 断言式检查（无 JUnit 依赖），当前 54 组，编译后逐个运行，全部应输出 `ALL PASS`：
 
 ```bash
 javac -encoding UTF-8 -cp app/build/intermediates/javac/debug/compileDebugJavaWithJavac/classes \

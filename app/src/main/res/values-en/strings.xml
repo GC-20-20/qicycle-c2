@@ -99,6 +99,8 @@
     <string name="settings_auto_record">Auto recording</string>
     <string name="settings_auto_desc">Start / stop rides automatically\nNo need to tap Start — recording follows speed and distance</string>
     <string name="settings_rules_title">Detection rules (read-only)</string>
+    <string name="settings_debug">Debug features</string>
+    <string name="settings_debug_desc">When enabled, shows simulation and demo ride controls; off by default</string>
     <string name="settings_about">About</string>
     <string name="settings_about_text">Version 1.0-beta (Beta)</string>
     <string name="rule_start">Auto start: BLE speed ≥ %1$.0f km/h for %2$d s (BLE only, no GPS fallback)</string>

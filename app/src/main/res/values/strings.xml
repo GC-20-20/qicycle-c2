@@ -99,6 +99,8 @@
     <string name="settings_auto_record">自动记录</string>
     <string name="settings_auto_desc">自动开始 / 结束骑行\n无需点击开始，系统按速度和距离自动记录</string>
     <string name="settings_rules_title">判定口径（只读）</string>
+    <string name="settings_debug">调试功能</string>
+    <string name="settings_debug_desc">开启后显示模拟数据、示例骑行等调试入口；默认关闭</string>
     <string name="settings_about">关于</string>
     <string name="settings_about_text">版本 1.0-beta（测试版）</string>
     <string name="rule_start">自动开始：BLE 速度 ≥ %1$.0f km/h 持续 %2$d 秒，仅 BLE，不 GPS 兜底</string>
