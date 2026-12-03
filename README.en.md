@@ -2,6 +2,19 @@
 
 An **offline, read-only BLE** Android app that replaces the discontinued vendor app on your own bike: scan and connect → read speed/battery → record rides locally (BLE speed + GPS track) → review history, stats and export.
 
+## Screenshots
+
+<table>
+  <tr>
+    <td align="center"><b>Live · waiting</b><br><img src="docs/screenshots/01-live-idle.png" width="180"></td>
+    <td align="center"><b>Live · ride data</b><br><img src="docs/screenshots/06-live-data.png" width="180"></td>
+    <td align="center"><b>History</b><br><img src="docs/screenshots/04-history.png" width="180"></td>
+    <td align="center"><b>Statistics</b><br><img src="docs/screenshots/05-stats.png" width="180"></td>
+  </tr>
+</table>
+
+<p align="center"><b>Ride summary · speed/battery chart and track</b><br><img src="docs/screenshots/07-ride-summary.png" width="260"></p>
+
 ## Scope and boundaries
 
 - **Bikes**: overseas QiCYCLE C2 / EC2 only (including EC2-G, EC2-CAN, EC2-UART). No EF1 / R1 / T2.
@@ -50,7 +63,8 @@ Auto-record rules (also shown in Settings):
 │   ├── CHANGELOG.md                # release notes
 │   ├── ble-protocol.md             # statically analyzed protocol facts
 │   ├── ui-design-system.md         # UI design system (Chinese, source of truth)
-│   └── ui-design-system.en.md      # UI design system (English)
+│   ├── ui-design-system.en.md      # UI design system (English)
+│   └── screenshots/                # screenshots rendered on the README home page
 ├── scripts/build.sh                # downloads JDK 17 + Android SDK on first build
 ├── build.gradle.kts / settings.gradle.kts
 └── README.md / README.en.md

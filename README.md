@@ -4,6 +4,19 @@
 
 一个**纯离线、只读 BLE**的 Android 骑行记录应用，用于替代已停服的骑记 App 在本机完成：扫描连接车辆 → 读取速度/电量 → 本地记录骑行（BLE 速度 + GPS 轨迹）→ 历史/统计/导出。
 
+## 界面预览
+
+<table>
+  <tr>
+    <td align="center"><b>实时 · 等待连接</b><br><img src="docs/screenshots/01-live-idle.png" width="180"></td>
+    <td align="center"><b>实时 · 骑行数据</b><br><img src="docs/screenshots/06-live-data.png" width="180"></td>
+    <td align="center"><b>历史记录</b><br><img src="docs/screenshots/04-history.png" width="180"></td>
+    <td align="center"><b>数据统计</b><br><img src="docs/screenshots/05-stats.png" width="180"></td>
+  </tr>
+</table>
+
+<p align="center"><b>骑行总结 · 速度电量曲线与轨迹</b><br><img src="docs/screenshots/07-ride-summary.png" width="260"></p>
+
 ## 适用范围与边界
 
 - **车型**：仅海外版 QiCYCLE C2 / EC2（含 EC2-G、EC2-CAN、EC2-UART 分支）。不支持 EF1 / R1 / T2。
@@ -52,7 +65,8 @@
 │   ├── CHANGELOG.md                # 版本记录
 │   ├── ble-protocol.md             # 静态分析得到的协议事实
 │   ├── ui-design-system.md         # UI 设计规范（中文，真源）
-│   └── ui-design-system.en.md      # UI design system (English)
+│   ├── ui-design-system.en.md      # UI design system (English)
+│   └── screenshots/                # 界面预览图，README 首页直接渲染
 ├── scripts/build.sh                # 首次构建自动下载 JDK17 + Android SDK
 ├── build.gradle.kts / settings.gradle.kts
 └── README.md
