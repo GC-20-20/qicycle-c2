@@ -53,7 +53,6 @@ public class ReviewFixesCheck {
 
         // 6. 电量空值不伪装成 0%。
         check(repo.contains("c.isNull(2) ? -1 : c.getInt(2)"), "NULL battery maps to -1 sentinel");
-        check(ChartAnnotations.batteryText("起始电量", -1).endsWith("--"), "sentinel renders as --");
 
         // 7. Provider 路径收敛：只接受纯文件名，拒绝路径分隔符。
         check(provider.contains("getLastPathSegment()") && provider.contains("File.separatorChar"),

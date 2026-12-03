@@ -65,7 +65,9 @@ public class EndReasonCheck {
         // 4. UI 展示触发原因。
         String main = src("app/src/main/java/com/example/c2monitor/MainActivity.java");
         String summary = src("app/src/main/java/com/example/c2monitor/ui/RideSummaryActivity.java");
-        check(main.contains("triggerLabel(this, r.origin, r.endReason)"), "history card shows trigger reason");
+        // 列表不再显示触发方式（信息密度低且易挤压），改由详情页承载，仍保证用户可查到。
+        check(!main.contains("triggerLabel(this, r.origin, r.endReason)"),
+                "history list omits low-value trigger text");
         check(summary.contains("triggerLabel(this, d.origin, d.endReason)"), "summary page shows trigger reason");
 
         System.out.println("ALL PASS");

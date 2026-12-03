@@ -54,12 +54,16 @@ public class ChartAndStatusCheck {
         String svc = src("app/src/main/java/com/example/c2monitor/service/RideRecorderService.java");
         check(chart.contains("cubicTo(") && chart.contains("ChartSmoothing.controlY("),
                 "curves drawn with Catmull-Rom cubic bezier through data points");
-        check(chart.contains(".timeFraction(sampleTimes, i, n)"),
+        check(chart.contains(".timeFraction(sampleTimes, k, n)"),
                 "curve points use the same time mapping as the axis");
-        check(chart.contains("Float.isNaN(scratchBy[i])") && chart.contains("Float.NaN"),
+        check(chart.contains("Float.isNaN(by[i])") && chart.contains("Float.NaN"),
                 "unknown battery sentinel breaks the line instead of dropping to 0%");
-        check(chart.contains("scratchSpeedPath") && chart.contains("ensureScratch("),
-                "draw buffers are reused across redraws");
+        check(chart.contains("ChartSampling.smooth(raw, 2)") && chart.contains("envelopeIndices(cacheSmoothed"),
+                "dense samples are smoothed and downsampled once per data set");
+        check(chart.contains("scratchSpeedPath") && chart.contains("prepareDual(")
+                        && chart.contains("cacheWidth == getWidth() && cacheHeight == getHeight()")
+                        && chart.contains("invalidateCache();"),
+                "curves are prepared once per data set and invalidated on change");
         check(chart.contains("drawTimeAxis(") && chart.contains("minuteTicks("),
                 "chart draws bottom minute axis");
         check(summary.contains("chart.setDual(speed, battery, times)"),
@@ -78,7 +82,7 @@ public class ChartAndStatusCheck {
                 "notification dedup compare+assign+notify is atomic");
         check(svc.contains("initialNotificationText()"),
                 "initial foreground notification uses the same two-line format");
-        check(chart.contains("firstValid == lastValid"),
+        check(chart.contains("cacheLastValid != cacheFirstValid"),
                 "single valid battery point is drawn once, not duplicated");
         check(svc.contains("System.currentTimeMillis() - lastFrameTime > 5000"),
                 "stale-BLE zeroing re-checks frame time to avoid display flicker");

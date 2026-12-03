@@ -18,13 +18,14 @@ public class TabShadowCheck {
         String main = src("app/src/main/java/com/example/c2monitor/MainActivity.java");
 
         int tabs = xml.split("@\\+id/tab(Live|History|Stats)", -1).length - 1;
-        int noAnim = xml.split("android:stateListAnimator=\"@null\"", -1).length - 1;
-        int flat = xml.split("android:elevation=\"0dp\"", -1).length - 1;
-        check(tabs >= 3 && noAnim >= 3 && flat >= 3,
-                "all three tabs disable stateListAnimator and elevation");
-        check(drawable.contains("<padding"), "active drawable has padding so label stays clear of rounded edge");
-        check(main.contains("setBackgroundResource(R.drawable.bg_tab_active)"),
-                "active tab still uses the rounded drawable");
+        int styled = xml.split("Widget.C2Monitor.Navigation", -1).length - 1;
+        check(tabs >= 3 && styled >= 3,
+                "all three tabs use the shared flat navigation style");
+        String style = src("app/src/main/res/values/ui_components.xml");
+        check(style.contains("stateListAnimator\">@null") && style.contains("elevation\">0dp"),
+                "shared navigation style disables stateListAnimator and elevation");
+        check(main.contains("setActivated(active)"),
+                "active tab state drives the rounded selector");
         System.out.println("ALL PASS");
     }
 }

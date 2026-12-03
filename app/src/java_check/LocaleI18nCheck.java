@@ -32,11 +32,13 @@ public class LocaleI18nCheck {
         check(manager.contains("createConfigurationContext"), "attachBaseContext applies locale");
         check(settings.contains("btnLangSystem") && settings.contains("btnLangChinese") && settings.contains("btnLangEnglish"),
                 "settings exposes language buttons");
-        check(settings.contains("R.drawable.bg_tab_active") && settings.contains("setElevation(0f)"),
-                "language buttons use the same style as home tabs");
+        check(settings.contains("setActivated(active)") && settings.contains("setSelected(active)"),
+                "language buttons use the same activated state as home tabs");
         String settingsXml = src("app/src/main/res/layout/activity_settings.xml");
-        check(settingsXml.contains("stateListAnimator=\"@null\"") && settingsXml.contains("elevation=\"0dp\""),
-                "language buttons disable platform elevation shadow");
+        String styles = src("app/src/main/res/values/ui_components.xml");
+        check(settingsXml.contains("Widget.C2Monitor.Button.Segmented")
+                        && styles.contains("stateListAnimator\">@null") && styles.contains("elevation\">0dp"),
+                "language buttons use shared flat component style");
         check(settings.contains("FLAG_ACTIVITY_CLEAR_TASK") && settings.contains("startActivity(i)"),
                 "language change relaunches the app with a cleared task");
         check(settings.contains(".commit()") || src("app/src/main/java/com/example/c2monitor/ui/LocaleManager.java").contains(".commit()"),

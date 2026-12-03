@@ -20,10 +20,14 @@ public class TabInitialStyleCheck {
                 "onCreate initializes tabs through the unified showTab path");
         check(!main.contains("tabLive.setBackgroundColor"),
                 "onCreate no longer styles only the active tab manually");
-        check(main.contains("setBackgroundResource(R.drawable.bg_tab_active)"),
-                "active tab uses the rounded drawable");
-        check(xml.contains("android:background=\"@android:color/transparent\""),
-                "tab buttons start transparent to avoid first-frame system gray");
+        check(main.contains("setActivated(active)") && main.contains("setSelected(active)"),
+                "active tab uses activated/selected state");
+        check(xml.contains("Widget.C2Monitor.Navigation") && xml.contains("@drawable/ic_live"),
+                "tab buttons use shared navigation style and icons");
+        String selector = new String(Files.readAllBytes(Paths.get("app/src/main/res/drawable/bg_tab_active.xml")),
+                StandardCharsets.UTF_8);
+        check(selector.contains("state_activated") && selector.contains("state_focused"),
+                "navigation selector includes activated and focused states");
         System.out.println("ALL PASS");
     }
 }

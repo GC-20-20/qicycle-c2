@@ -19,9 +19,12 @@ public class ReplayUiCheck {
         String xml = src("app/src/main/res/layout/activity_ride_summary.xml");
         String repo = src("app/src/main/java/com/example/c2monitor/data/RideRepository.java");
 
-        check(track.contains("drawArrows"), "track draws direction arrows");
+        check(track.contains("track_start_label") && track.contains("track_end_label"),
+                "track marks start and end explicitly");
+        check(!track.contains("drawArrows"), "track no longer draws direction arrows");
         check(track.contains("replayIndex") && track.contains("setReplayIndex"), "track supports replay index");
-        check(track.contains("drawLine(xs[i-1], ys[i-1], xs[i], ys[i], trail)"), "replay draws growing trail");
+        check(track.contains("trailPath.lineTo(xs[i], ys[i])") && track.contains("canvas.drawPath(trailPath, trail)"),
+                "replay draws growing trail as a cached path");
         check(xml.contains("btnReplay") && xml.contains("btnReplaySpeed"), "replay + speed controls exist");
         check(xml.contains("tvReplayInfo"), "replay info label exists");
         check(summary.contains("replayTick") && summary.contains("replayHandler"), "activity drives replay with handler");

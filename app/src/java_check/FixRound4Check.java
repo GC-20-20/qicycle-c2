@@ -20,11 +20,15 @@ public class FixRound4Check {
         String track = src("app/src/main/java/com/example/c2monitor/ui/TrackSketchView.java");
 
         // 1. 经过时长 -> 记录时长；实时页骑行时长 -> 记录时长。
-        check(summary.contains("R.string.summary_elapsed"), "summary elapsed label uses string resource");
+        check(src("app/src/main/res/layout/activity_ride_summary.xml").contains("@string/summary_elapsed"),
+                "summary elapsed label uses string resource in layout");
         check(!summary.contains("经过时长"), "summary has no 经过时长 label");
-        check(main.contains("R.string.time_label"), "live timer label uses string resource");
+        check(src("app/src/main/res/layout/fragment_live.xml").contains("@string/time_label"),
+                "live timer label uses string resource in layout");
+        check(main.contains("tvTime.setText(com.example.c2monitor.ui.RideViewData.formatDuration"),
+                "live timer writes the value only, never the label");
         check(!main.contains("骑行时长"), "live page has no 骑行时长 label");
-        check(strings.contains("记录时长"), "string resources renamed");
+        check(strings.contains("<string name=\"summary_elapsed\">记录时长</string>"), "string resources renamed");
 
         // 2. GPS 采样质量：服务启动即定位，质量过滤 + 陈旧点不写入轨迹。
         check(svc.contains("startGps(); // 服务启动即开始定位"), "GPS active before recording");

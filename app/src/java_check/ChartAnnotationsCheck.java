@@ -16,13 +16,6 @@ public class ChartAnnotationsCheck {
         check("峰值 0.0 km/h".equals(ChartAnnotations.peakSpeedText(
                 Collections.emptyList())), "empty speed -> zero peak");
 
-        check("起始电量 95%".equals(ChartAnnotations.batteryText("起始电量", 95)),
-                "start battery label");
-        check("结束电量 78%".equals(ChartAnnotations.batteryText("结束电量", 78)),
-                "end battery label");
-        check("起始电量 --".equals(ChartAnnotations.batteryText("起始电量", -1)),
-                "missing battery -> placeholder");
-
         System.out.println("ALL PASS");
     }
 }

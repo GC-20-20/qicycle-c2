@@ -18,6 +18,14 @@ public class ChartLayoutCheck {
         check(ChartLayout.timeTickStep(30) >= 5, "30 rides -> step >=5");
         check(ChartLayout.timeTickStep(100) >= 10, "100 rides -> step >=10");
 
+        // 统计页按数据量分级：少量每次一根，多了按月份汇总，日期标签按密度抽稀。
+        check(!ChartLayout.aggregateByMonth(12) && !ChartLayout.aggregateByMonth(40)
+                        && ChartLayout.aggregateByMonth(41) && ChartLayout.aggregateByMonth(100),
+                "more than 40 rides aggregate by month");
+        check(ChartLayout.dateLabelStep(5) == 1 && ChartLayout.dateLabelStep(20) == 2
+                        && ChartLayout.dateLabelStep(40) == 3 && ChartLayout.dateLabelStep(100) >= 5,
+                "date labels thin out as ride count grows");
+
         // 数值条宽：按最大值归一化，0 -> 0，最大 -> 满宽。
         check(ChartLayout.barWidth(0, 100, 200f) == 0f, "zero value -> zero width");
         check(ChartLayout.barWidth(50, 100, 200f) == 100f, "half value -> half width");

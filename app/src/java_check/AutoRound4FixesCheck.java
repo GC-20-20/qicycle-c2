@@ -27,8 +27,8 @@ public class AutoRound4FixesCheck {
         // 2. 前台恢复时向服务查询状态，避免结束按钮失效。
         check(main.contains("ACTION_QUERY_STATE"), "activity queries service state on resume");
         check(svc.contains("ACTION_QUERY_STATE"), "service answers state query");
-        check(main.contains("activeRideStartMs = System.currentTimeMillis() - elapsedMs"),
-                "activity re-syncs timer from service elapsed");
+        check(main.contains("fallbackStartMs = lastFrameAtMs - elapsedMs"),
+                "activity re-syncs its fallback timer from service elapsed");
 
         // 3. 自动开始切回主线程，避免在 BLE 回调线程调用 LocationManager。
         check(svc.contains("Looper.myLooper() != Looper.getMainLooper()"),

@@ -102,8 +102,11 @@ public class BindingFlowCheck {
                 "startBindScan stops prior scan before starting a new one");
 
         // 15. P1：取消/重扫会中止在途连接；取消后仍有持久重扫入口。
-        check(svc.contains("private void abortPendingBind()"),
-                "pending bind can be aborted cleanly");
+        // 中止必须同时广播断开：gatt 已置空，断开回调会被丢弃，界面否则停在“已连接”。
+        check(svc.contains("private void abortPendingBind()")
+                        && svc.substring(svc.indexOf("private void abortPendingBind()"),
+                        svc.indexOf("private void abortPendingBind()") + 900).contains("emitConnection();"),
+                "pending bind can be aborted cleanly and tells the UI it is disconnected");
         check(settings.contains("ACTION_RESCAN_BIND") && settings.contains("R.string.btn_scan_bind"),
                 "settings offers a persistent scan-and-bind entry when unbound");
 

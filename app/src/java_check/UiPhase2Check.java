@@ -21,9 +21,10 @@ public class UiPhase2Check {
 
         // 1. 图表数值标注 + 峰值；统计页使用 km 单位。
         check(chart.contains("canvas.drawText"), "chart draws value labels");
-        check(chart.contains("R.string.chart_peak"), "chart annotates peak value");
+        check(chart.contains("cachePeak") && chart.contains("drawCircle(cacheXs[cachePeak]"),
+                "chart marks the peak point; its value is shown below the chart");
         check(chart.contains("label.measureText"), "chart measures label widths");
-        check(summary.contains("chart.setDual") || summary.contains("chart.setValues"),
+        check(summary.contains("chart.setDual"),
                 "summary feeds speed curve (dual-series chart)");
         check(main.contains("chart.setUnit(\"km\")"), "stats chart unit is km");
 
@@ -32,10 +33,12 @@ public class UiPhase2Check {
         check(track.contains("R.string.track_not_enough"), "track shows insufficient-points hint");
         check(summary.contains("track.setTrack"), "summary still feeds track sketch");
 
-        // 3. 统计页改成卡片布局。
+        // 3. 统计页：三项指标合并到一张卡，标签与数值分行，避免三张卡割裂页面。
         int cards = stats.split("@drawable/bg_card", -1).length - 1;
-        check(cards >= 3, "stats layout uses at least 3 cards");
-        check(main.contains("R.string.stats_rides_fmt, rides.size()"), "stats ride count is multiline");
+        check(cards >= 2 && stats.contains("tvStatsTotal") && stats.contains("tvStatsRides")
+                        && stats.contains("tvStatsBest"),
+                "stats metrics share one card with the chart card");
+        check(main.contains("R.string.stats_rides_fmt, rides.size()"), "stats ride count is shown");
 
         // 4. 三页左右滑动 + 淡入动画。
         check(main.contains("GestureDetector"), "main uses gesture detector");

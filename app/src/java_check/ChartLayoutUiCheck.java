@@ -19,8 +19,13 @@ public class ChartLayoutUiCheck {
 
         check(chart.contains("rightAxisPad(batLabel.getTextSize())"), "dual chart uses measured right pad");
         check(chart.contains("drawHorizontalBars"), "chart draws horizontal bars");
-        check(chart.contains("timeTickStep(n)"), "horizontal chart uses time tick step");
-        check(chart.contains("timeLabels.get(i)"), "horizontal chart labels each ride's date");
+        check(chart.contains("dateLabelStep(n)"), "horizontal chart spaces date labels by density");
+        check(chart.contains("timeLabels.get(i)") && chart.contains("barTrack") && chart.contains("drawRoundRect")
+                        && chart.contains("label.setTextAlign(Paint.Align.RIGHT)"),
+                "bars have a track, rounded ends, and right-aligned date/value columns");
+        check(main.contains("aggregateByMonth(chronological.size())")
+                        && main.contains("stats_chart_title_month"),
+                "large data sets switch to monthly aggregation with a matching title");
         check(main.contains("setHorizontalBars(values, labels)"), "stats supplies date labels");
         check(main.contains("new java.text.SimpleDateFormat(\"MM-dd\""), "labels use MM-dd dates");
         check(stats.contains("280dp"), "stats chart tall enough for horizontal bars");
