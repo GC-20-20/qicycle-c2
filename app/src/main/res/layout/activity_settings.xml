@@ -1,122 +1,98 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
-    android:background="@color/surface_alt"
+    android:id="@+id/settingsRoot"
+    style="@style/Widget.C2Monitor.Root"
+    android:background="@color/bg_canvas"
     android:layout_width="match_parent" android:layout_height="match_parent">
-    <LinearLayout android:orientation="vertical" android:padding="@dimen/spacing_lg"
+    <LinearLayout android:orientation="vertical" android:padding="@dimen/space_4"
         android:layout_width="match_parent" android:layout_height="wrap_content">
-
-        <TextView android:text="@string/settings_title" android:textSize="22sp" android:textStyle="bold"
-            android:textColor="@color/text_primary"
+        <ImageButton android:id="@+id/btnSettingsBack" android:contentDescription="@string/action_back"
+            android:src="@drawable/ic_back" android:tint="@color/text_primary"
+            style="@style/Widget.C2Monitor.Button.Icon"
+            android:layout_width="@dimen/touch_target_min" android:layout_height="@dimen/touch_target_min" />
+        <TextView android:text="@string/settings_title" android:textAppearance="@style/TextAppearance.C2Monitor.TitlePage"
             android:layout_width="wrap_content" android:layout_height="wrap_content" />
 
-        <TextView android:text="@string/settings_auto_record" android:textSize="15sp" android:textStyle="bold"
-            android:textColor="@color/text_primary" android:layout_marginTop="@dimen/spacing_lg"
-            android:layout_width="wrap_content" android:layout_height="wrap_content" />
-        <LinearLayout android:orientation="horizontal"
-            android:background="@drawable/bg_card" android:padding="@dimen/spacing_md"
-            android:layout_marginTop="@dimen/spacing_sm"
-            android:layout_width="match_parent" android:layout_height="wrap_content">
-            <TextView android:text="@string/settings_auto_desc"
-                android:textSize="14sp" android:textColor="@color/text_primary"
+        <TextView android:text="@string/settings_auto_record" android:textAppearance="@style/TextAppearance.C2Monitor.TitleSection"
+            android:layout_marginTop="@dimen/space_5" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+        <LinearLayout android:orientation="horizontal" android:gravity="center_vertical"
+            android:background="@drawable/bg_card" android:padding="@dimen/space_4"
+            android:layout_marginTop="@dimen/space_2" android:layout_width="match_parent" android:layout_height="wrap_content">
+            <!-- labelFor 把说明文字关联到开关：TalkBack 聚焦开关时会连同说明一起朗读。 -->
+            <TextView android:text="@string/settings_auto_desc" android:textAppearance="@style/TextAppearance.C2Monitor.BodyCompact"
+                android:labelFor="@+id/switchAutoRecord"
                 android:layout_weight="1" android:layout_width="0dp" android:layout_height="wrap_content" />
-            <Switch android:id="@+id/switchAutoRecord"
-                android:layout_gravity="center_vertical"
+            <Switch android:id="@+id/switchAutoRecord" android:layout_gravity="center_vertical"
+                android:contentDescription="@string/settings_auto_record"
                 android:layout_width="wrap_content" android:layout_height="wrap_content" />
         </LinearLayout>
 
-        <TextView android:text="@string/settings_language" android:textSize="15sp" android:textStyle="bold"
-            android:textColor="@color/text_primary" android:layout_marginTop="@dimen/spacing_lg"
-            android:layout_width="wrap_content" android:layout_height="wrap_content" />
+        <TextView android:text="@string/settings_language" android:textAppearance="@style/TextAppearance.C2Monitor.TitleSection"
+            android:layout_marginTop="@dimen/space_5" android:layout_width="wrap_content" android:layout_height="wrap_content" />
         <LinearLayout android:id="@+id/langButtons" android:orientation="horizontal"
-            android:background="@drawable/bg_card" android:padding="@dimen/spacing_sm"
-            android:layout_marginTop="@dimen/spacing_sm"
-            android:layout_width="match_parent" android:layout_height="wrap_content">
+            android:background="@drawable/bg_card" android:padding="@dimen/space_1"
+            android:layout_marginTop="@dimen/space_2" android:layout_width="match_parent" android:layout_height="wrap_content">
             <Button android:id="@+id/btnLangSystem" android:text="@string/language_follow_system"
-                android:textSize="12sp" android:layout_weight="1"
-                android:stateListAnimator="@null" android:elevation="0dp"
+                style="@style/Widget.C2Monitor.Button.Segmented" android:layout_weight="1"
                 android:layout_width="0dp" android:layout_height="wrap_content" />
             <Button android:id="@+id/btnLangChinese" android:text="@string/language_chinese"
-                android:textSize="12sp" android:layout_weight="1"
-                android:stateListAnimator="@null" android:elevation="0dp"
+                style="@style/Widget.C2Monitor.Button.Segmented" android:layout_weight="1"
                 android:layout_width="0dp" android:layout_height="wrap_content" />
             <Button android:id="@+id/btnLangEnglish" android:text="@string/language_english"
-                android:textSize="12sp" android:layout_weight="1"
-                android:stateListAnimator="@null" android:elevation="0dp"
+                style="@style/Widget.C2Monitor.Button.Segmented" android:layout_weight="1"
                 android:layout_width="0dp" android:layout_height="wrap_content" />
         </LinearLayout>
 
-        <TextView android:text="@string/settings_binding" android:textSize="15sp" android:textStyle="bold"
-            android:textColor="@color/text_primary" android:layout_marginTop="@dimen/spacing_lg"
-            android:layout_width="wrap_content" android:layout_height="wrap_content" />
-        <LinearLayout android:orientation="horizontal"
-            android:background="@drawable/bg_card" android:padding="@dimen/spacing_md"
-            android:layout_marginTop="@dimen/spacing_sm"
-            android:layout_width="match_parent" android:layout_height="wrap_content">
+        <TextView android:text="@string/settings_binding" android:textAppearance="@style/TextAppearance.C2Monitor.TitleSection"
+            android:layout_marginTop="@dimen/space_5" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+        <LinearLayout android:orientation="horizontal" android:gravity="center_vertical"
+            android:background="@drawable/bg_card" android:padding="@dimen/space_4"
+            android:layout_marginTop="@dimen/space_2" android:layout_width="match_parent" android:layout_height="wrap_content">
             <TextView android:id="@+id/tvBinding" android:text="@string/settings_unbound"
-                android:textSize="14sp" android:textColor="@color/text_primary"
+                android:textAppearance="@style/TextAppearance.C2Monitor.BodyCompact"
                 android:layout_weight="1" android:layout_width="0dp" android:layout_height="wrap_content" />
             <Button android:id="@+id/btnUnbind" android:text="@string/btn_unbind"
-                android:textSize="12sp" android:stateListAnimator="@null" android:elevation="0dp"
-                android:layout_width="wrap_content" android:layout_height="wrap_content" />
+                style="@style/Widget.C2Monitor.Button.Text" android:layout_width="wrap_content" android:layout_height="wrap_content" />
         </LinearLayout>
 
-        <TextView android:text="@string/settings_backup" android:textSize="15sp" android:textStyle="bold"
-            android:textColor="@color/text_primary" android:layout_marginTop="@dimen/spacing_lg"
-            android:layout_width="wrap_content" android:layout_height="wrap_content" />
-        <TextView android:text="@string/settings_backup_desc" android:textSize="13sp"
-            android:textColor="@color/text_secondary" android:layout_marginTop="@dimen/spacing_sm"
-            android:layout_width="match_parent" android:layout_height="wrap_content" />
-        <LinearLayout android:orientation="horizontal"
-            android:layout_marginTop="@dimen/spacing_md"
+        <TextView android:text="@string/settings_backup" android:textAppearance="@style/TextAppearance.C2Monitor.TitleSection"
+            android:layout_marginTop="@dimen/space_5" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+        <TextView android:text="@string/settings_backup_desc" android:textAppearance="@style/TextAppearance.C2Monitor.BodyCompact"
+            android:layout_marginTop="@dimen/space_2" android:layout_width="match_parent" android:layout_height="wrap_content" />
+        <LinearLayout android:orientation="horizontal" android:layout_marginTop="@dimen/space_3"
             android:layout_width="match_parent" android:layout_height="wrap_content">
             <Button android:id="@+id/btnBackup" android:text="@string/btn_backup"
-                android:textSize="12sp" android:layout_weight="1"
-                android:stateListAnimator="@null" android:elevation="0dp"
+                style="@style/Widget.C2Monitor.Button.Segmented" android:layout_weight="1"
                 android:layout_width="0dp" android:layout_height="wrap_content" />
             <Button android:id="@+id/btnRestore" android:text="@string/btn_restore"
-                android:textSize="12sp" android:layout_weight="1"
-                android:stateListAnimator="@null" android:elevation="0dp"
+                style="@style/Widget.C2Monitor.Button.Segmented" android:layout_weight="1"
                 android:layout_width="0dp" android:layout_height="wrap_content" />
         </LinearLayout>
 
-        <TextView android:text="@string/settings_rules_title" android:textSize="15sp" android:textStyle="bold"
-            android:textColor="@color/text_primary" android:layout_marginTop="@dimen/spacing_lg"
-            android:layout_width="wrap_content" android:layout_height="wrap_content" />
-        <TextView android:id="@+id/tvRuleStart"
-            android:textSize="13sp" android:textColor="@color/text_secondary"
-            android:layout_marginTop="@dimen/spacing_sm"
-            android:layout_width="match_parent" android:layout_height="wrap_content" />
-        <TextView android:id="@+id/tvRulePause"
-            android:textSize="13sp" android:textColor="@color/text_secondary"
-            android:layout_marginTop="@dimen/spacing_xs"
-            android:layout_width="match_parent" android:layout_height="wrap_content" />
-        <TextView android:id="@+id/tvRuleStop"
-            android:textSize="13sp" android:textColor="@color/text_secondary"
-            android:layout_marginTop="@dimen/spacing_xs"
-            android:layout_width="match_parent" android:layout_height="wrap_content" />
-        <TextView android:id="@+id/tvRuleAway"
-            android:textSize="13sp" android:textColor="@color/text_secondary"
-            android:layout_marginTop="@dimen/spacing_xs"
-            android:layout_width="match_parent" android:layout_height="wrap_content" />
-        <TextView android:id="@+id/tvRuleRecovery"
-            android:textSize="13sp" android:textColor="@color/text_secondary"
-            android:layout_marginTop="@dimen/spacing_xs"
-            android:layout_width="match_parent" android:layout_height="wrap_content" />
-        <TextView android:id="@+id/tvRuleDisconnect"
-            android:textSize="13sp" android:textColor="@color/text_secondary"
-            android:layout_marginTop="@dimen/spacing_xs"
-            android:layout_width="match_parent" android:layout_height="wrap_content" />
-        <TextView android:id="@+id/tvRuleSource"
-            android:textSize="13sp" android:textColor="@color/text_secondary"
-            android:layout_marginTop="@dimen/spacing_xs"
-            android:layout_width="match_parent" android:layout_height="wrap_content" />
+        <TextView android:text="@string/settings_rules_title" android:textAppearance="@style/TextAppearance.C2Monitor.TitleSection"
+            android:layout_marginTop="@dimen/space_6" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+        <LinearLayout android:orientation="vertical" android:background="@drawable/bg_card"
+            android:padding="@dimen/space_4" android:layout_marginTop="@dimen/space_2"
+            android:layout_width="match_parent" android:layout_height="wrap_content">
+            <TextView android:id="@+id/tvRuleStart" android:textAppearance="@style/TextAppearance.C2Monitor.BodyCompact"
+                android:layout_width="match_parent" android:layout_height="wrap_content" />
+            <TextView android:id="@+id/tvRulePause" android:textAppearance="@style/TextAppearance.C2Monitor.BodyCompact"
+                android:layout_marginTop="@dimen/space_2" android:layout_width="match_parent" android:layout_height="wrap_content" />
+            <TextView android:id="@+id/tvRuleStop" android:textAppearance="@style/TextAppearance.C2Monitor.BodyCompact"
+                android:layout_marginTop="@dimen/space_2" android:layout_width="match_parent" android:layout_height="wrap_content" />
+            <TextView android:id="@+id/tvRuleAway" android:textAppearance="@style/TextAppearance.C2Monitor.BodyCompact"
+                android:layout_marginTop="@dimen/space_2" android:layout_width="match_parent" android:layout_height="wrap_content" />
+            <TextView android:id="@+id/tvRuleRecovery" android:textAppearance="@style/TextAppearance.C2Monitor.BodyCompact"
+                android:layout_marginTop="@dimen/space_2" android:layout_width="match_parent" android:layout_height="wrap_content" />
+            <TextView android:id="@+id/tvRuleDisconnect" android:textAppearance="@style/TextAppearance.C2Monitor.BodyCompact"
+                android:layout_marginTop="@dimen/space_2" android:layout_width="match_parent" android:layout_height="wrap_content" />
+            <TextView android:id="@+id/tvRuleSource" android:textAppearance="@style/TextAppearance.C2Monitor.BodyCompact"
+                android:layout_marginTop="@dimen/space_2" android:layout_width="match_parent" android:layout_height="wrap_content" />
+        </LinearLayout>
 
-        <TextView android:text="@string/settings_about" android:textSize="15sp" android:textStyle="bold"
-            android:textColor="@color/text_primary" android:layout_marginTop="@dimen/spacing_lg"
-            android:layout_width="wrap_content" android:layout_height="wrap_content" />
-        <TextView android:text="@string/settings_about_text"
-            android:textSize="13sp" android:textColor="@color/text_secondary"
-            android:layout_marginTop="@dimen/spacing_sm"
-            android:layout_width="match_parent" android:layout_height="wrap_content" />
+        <TextView android:text="@string/settings_about" android:textAppearance="@style/TextAppearance.C2Monitor.TitleSection"
+            android:layout_marginTop="@dimen/space_6" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+        <TextView android:text="@string/settings_about_text" android:textAppearance="@style/TextAppearance.C2Monitor.BodyCompact"
+            android:layout_marginTop="@dimen/space_2" android:layout_width="match_parent" android:layout_height="wrap_content" />
     </LinearLayout>
 </ScrollView>

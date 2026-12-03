@@ -1,66 +1,48 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/mainRoot"
+    style="@style/Widget.C2Monitor.Root"
     android:orientation="vertical"
-    android:background="@color/surface_alt"
+    android:background="@color/bg_canvas"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
     <LinearLayout
         android:orientation="horizontal"
-        android:background="@color/surface"
-        android:paddingStart="@dimen/spacing_xl"
-        android:paddingEnd="@dimen/spacing_xl"
-        android:paddingTop="@dimen/spacing_lg"
-        android:paddingBottom="@dimen/spacing_md"
+        android:gravity="center_vertical"
+        android:background="@color/bg_surface"
+        android:paddingStart="@dimen/space_4"
+        android:paddingEnd="@dimen/space_2"
+        android:paddingTop="@dimen/space_3"
+        android:paddingBottom="@dimen/space_3"
         android:layout_width="match_parent"
         android:layout_height="wrap_content">
-        <LinearLayout android:orientation="vertical"
-            android:layout_weight="1" android:layout_width="0dp" android:layout_height="wrap_content">
+        <LinearLayout
+            android:orientation="vertical"
+            android:layout_weight="1"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content">
             <TextView
                 android:text="@string/title_main"
-                android:textSize="20sp"
-                android:textStyle="bold"
-                android:textColor="@color/text_primary"
+                android:textAppearance="@style/TextAppearance.C2Monitor.TitlePage"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content" />
             <TextView
                 android:text="@string/subtitle_main"
-                android:textSize="12sp"
-                android:textColor="@color/text_secondary"
+                android:textAppearance="@style/TextAppearance.C2Monitor.Caption"
+                android:layout_marginTop="@dimen/space_1"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content" />
         </LinearLayout>
-        <Button android:id="@+id/btnSettings" android:text="@string/btn_settings"
-            android:textSize="13sp" android:minHeight="@dimen/touch_target"
-            android:background="@android:color/transparent"
-            android:stateListAnimator="@null" android:elevation="0dp"
-            android:layout_width="wrap_content" android:layout_height="wrap_content" />
-    </LinearLayout>
-
-    <LinearLayout
-        android:orientation="horizontal"
-        android:background="@color/surface"
-        android:paddingStart="@dimen/spacing_lg"
-        android:paddingEnd="@dimen/spacing_lg"
-        android:paddingTop="@dimen/spacing_sm"
-        android:paddingBottom="@dimen/spacing_sm"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content">
-        <Button android:id="@+id/tabLive" android:text="@string/tab_live"
-            android:background="@android:color/transparent"
-            android:stateListAnimator="@null" android:elevation="0dp"
-            android:layout_weight="1" android:layout_width="0dp" android:layout_height="wrap_content"
-            android:textSize="13sp" android:minHeight="@dimen/touch_target" />
-        <Button android:id="@+id/tabHistory" android:text="@string/tab_history"
-            android:background="@android:color/transparent"
-            android:stateListAnimator="@null" android:elevation="0dp"
-            android:layout_weight="1" android:layout_width="0dp" android:layout_height="wrap_content"
-            android:textSize="13sp" android:minHeight="@dimen/touch_target" />
-        <Button android:id="@+id/tabStats" android:text="@string/tab_stats"
-            android:background="@android:color/transparent"
-            android:stateListAnimator="@null" android:elevation="0dp"
-            android:layout_weight="1" android:layout_width="0dp" android:layout_height="wrap_content"
-            android:textSize="13sp" android:minHeight="@dimen/touch_target" />
+        <ImageButton
+            android:id="@+id/btnSettings"
+            android:contentDescription="@string/btn_settings"
+            android:src="@drawable/ic_settings"
+            android:scaleType="centerInside"
+            android:tint="@color/brand_primary"
+            style="@style/Widget.C2Monitor.Button.Icon"
+            android:layout_width="@dimen/touch_target_min"
+            android:layout_height="@dimen/touch_target_min" />
     </LinearLayout>
 
     <FrameLayout
@@ -69,4 +51,40 @@
         android:layout_height="0dp"
         android:layout_weight="1" />
 
+    <LinearLayout
+        android:orientation="horizontal"
+        android:gravity="center"
+        android:background="@color/bg_surface"
+        android:paddingStart="@dimen/space_3"
+        android:paddingEnd="@dimen/space_3"
+        android:paddingTop="@dimen/space_2"
+        android:paddingBottom="@dimen/space_2"
+        android:elevation="4dp"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content">
+        <Button
+            android:id="@+id/tabLive"
+            android:text="@string/tab_live"
+            android:drawableTop="@drawable/ic_live"
+            style="@style/Widget.C2Monitor.Navigation"
+            android:layout_weight="1"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content" />
+        <Button
+            android:id="@+id/tabHistory"
+            android:text="@string/tab_history"
+            android:drawableTop="@drawable/ic_history"
+            style="@style/Widget.C2Monitor.Navigation"
+            android:layout_weight="1"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content" />
+        <Button
+            android:id="@+id/tabStats"
+            android:text="@string/tab_stats"
+            android:drawableTop="@drawable/ic_stats"
+            style="@style/Widget.C2Monitor.Navigation"
+            android:layout_weight="1"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content" />
+    </LinearLayout>
 </LinearLayout>

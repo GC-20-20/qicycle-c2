@@ -1,49 +1,70 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
-    android:background="@color/surface_alt"
+    android:fillViewport="true"
+    android:background="@color/bg_canvas"
     android:layout_width="match_parent" android:layout_height="match_parent">
-    <LinearLayout android:orientation="vertical" android:padding="@dimen/spacing_lg"
+    <LinearLayout android:orientation="vertical" android:padding="@dimen/space_4"
         android:layout_width="match_parent" android:layout_height="wrap_content">
+
         <TextView android:text="@string/stats_title"
-            android:textSize="22sp" android:textStyle="bold" android:textColor="@color/text_primary"
-            android:layout_width="wrap_content" android:layout_height="wrap_content" />
-        <TextView android:text="@string/stats_subtitle"
-            android:textSize="12sp" android:textColor="@color/text_secondary"
-            android:layout_marginTop="@dimen/spacing_xs"
+            android:textAppearance="@style/TextAppearance.C2Monitor.TitlePage"
             android:layout_width="wrap_content" android:layout_height="wrap_content" />
 
-        <TextView android:id="@+id/tvStatsTotal" android:text="@string/stats_total"
-            android:textSize="30sp" android:textStyle="bold" android:textColor="@color/brand_primary"
-            android:background="@drawable/bg_card" android:padding="@dimen/spacing_lg"
-            android:gravity="center" android:layout_marginTop="@dimen/spacing_md"
-            android:layout_width="match_parent" android:layout_height="wrap_content" />
-
-        <LinearLayout android:orientation="horizontal" android:layout_marginTop="@dimen/spacing_md"
+        <!-- 所有指标合成一张卡：累计里程为主，骑行次数与单次最长为辅。 -->
+        <LinearLayout android:orientation="vertical"
+            android:background="@drawable/bg_card" android:padding="@dimen/space_4"
+            android:layout_marginTop="@dimen/space_4"
             android:layout_width="match_parent" android:layout_height="wrap_content">
-            <TextView android:id="@+id/tvStatsRides" android:text="@string/stats_rides"
-                android:textSize="18sp" android:textStyle="bold" android:textColor="@color/text_primary"
-                android:background="@drawable/bg_card" android:padding="@dimen/spacing_md"
-                android:gravity="center" android:layout_weight="1" android:layout_width="0dp"
-                android:layout_height="wrap_content" />
-            <View android:layout_width="@dimen/spacing_sm" android:layout_height="1dp" />
-            <TextView android:id="@+id/tvStatsBest" android:text="@string/stats_best"
-                android:textSize="18sp" android:textStyle="bold" android:textColor="@color/text_primary"
-                android:background="@drawable/bg_card" android:padding="@dimen/spacing_md"
-                android:gravity="center" android:layout_weight="1" android:layout_width="0dp"
-                android:layout_height="wrap_content" />
+            <TextView android:text="@string/stats_total_label"
+                android:textAppearance="@style/TextAppearance.C2Monitor.Caption"
+                android:layout_width="wrap_content" android:layout_height="wrap_content" />
+            <TextView android:id="@+id/tvStatsTotal" android:text="@string/stats_total_value"
+                android:textAppearance="@style/TextAppearance.C2Monitor.DisplaySummary"
+                android:layout_marginTop="@dimen/space_1"
+                android:layout_width="match_parent" android:layout_height="wrap_content" />
+
+            <View android:background="@color/chart_grid"
+                android:layout_marginTop="@dimen/space_4" android:layout_marginBottom="@dimen/space_3"
+                android:layout_width="match_parent" android:layout_height="1dp" />
+
+            <LinearLayout android:orientation="horizontal"
+                android:layout_width="match_parent" android:layout_height="wrap_content">
+                <LinearLayout android:orientation="vertical" android:layout_weight="1"
+                    android:layout_width="0dp" android:layout_height="wrap_content">
+                    <TextView android:text="@string/stats_rides_label"
+                        android:textAppearance="@style/TextAppearance.C2Monitor.Caption"
+                        android:maxLines="1" android:ellipsize="end"
+                        android:layout_width="match_parent" android:layout_height="wrap_content" />
+                    <TextView android:id="@+id/tvStatsRides" android:text="@string/stats_rides_value"
+                        android:textAppearance="@style/TextAppearance.C2Monitor.DataLarge"
+                        android:layout_marginTop="@dimen/space_1"
+                        android:layout_width="match_parent" android:layout_height="wrap_content" />
+                </LinearLayout>
+                <LinearLayout android:orientation="vertical" android:layout_weight="1"
+                    android:layout_width="0dp" android:layout_height="wrap_content">
+                    <TextView android:text="@string/stats_best_label"
+                        android:textAppearance="@style/TextAppearance.C2Monitor.Caption"
+                        android:maxLines="1" android:ellipsize="end"
+                        android:layout_width="match_parent" android:layout_height="wrap_content" />
+                    <TextView android:id="@+id/tvStatsBest" android:text="@string/stats_best_value"
+                        android:textAppearance="@style/TextAppearance.C2Monitor.DataLarge"
+                        android:layout_marginTop="@dimen/space_1"
+                        android:layout_width="match_parent" android:layout_height="wrap_content" />
+                </LinearLayout>
+            </LinearLayout>
         </LinearLayout>
 
-        <TextView android:text="@string/stats_chart_title"
-            android:textSize="15sp" android:textStyle="bold" android:textColor="@color/text_primary"
-            android:layout_marginTop="@dimen/spacing_lg"
+        <TextView android:id="@+id/tvStatsChartTitle" android:text="@string/stats_chart_title_ride"
+            android:textAppearance="@style/TextAppearance.C2Monitor.TitleSection"
+            android:layout_marginTop="@dimen/space_5"
             android:layout_width="wrap_content" android:layout_height="wrap_content" />
         <TextView android:id="@+id/tvStatsEmpty" android:text="@string/stats_empty"
-            android:textSize="12sp" android:textColor="@color/text_secondary"
-            android:visibility="gone"
-            android:layout_marginTop="@dimen/spacing_sm"
+            android:textAppearance="@style/TextAppearance.C2Monitor.Body" android:visibility="gone"
+            android:layout_marginTop="@dimen/space_2"
             android:layout_width="match_parent" android:layout_height="wrap_content" />
         <com.example.c2monitor.ui.ChartView android:id="@+id/statsChart"
-            android:background="@drawable/bg_card" android:layout_marginTop="@dimen/spacing_sm"
+            android:background="@drawable/bg_card" android:clipToOutline="true"
+            android:layout_marginTop="@dimen/space_3"
             android:layout_width="match_parent" android:layout_height="280dp" />
     </LinearLayout>
 </ScrollView>

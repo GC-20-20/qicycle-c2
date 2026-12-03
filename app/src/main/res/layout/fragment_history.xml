@@ -1,26 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:orientation="vertical"
-    android:padding="@dimen/spacing_lg"
+    android:paddingStart="@dimen/space_4"
+    android:paddingEnd="@dimen/space_4"
+    android:paddingTop="@dimen/space_5"
+    android:paddingBottom="@dimen/space_4"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
     <TextView android:text="@string/history_title"
-        android:textSize="20sp" android:textStyle="bold" android:textColor="@color/text_primary"
+        android:textAppearance="@style/TextAppearance.C2Monitor.TitlePage"
         android:layout_width="wrap_content" android:layout_height="wrap_content" />
     <ScrollView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
-        android:layout_marginTop="@dimen/spacing_md">
+        android:layout_marginTop="@dimen/space_4">
         <LinearLayout android:id="@+id/historyList" android:orientation="vertical"
             android:layout_width="match_parent" android:layout_height="wrap_content" />
     </ScrollView>
-    <Button android:id="@+id/btnDemoRide"
-        android:text="@string/btn_demo_ride"
-        android:textSize="12sp"
-        android:layout_marginTop="@dimen/spacing_sm"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content" />
-    <TextView android:id="@+id/tvHistoryEmpty"
-        android:text="@string/history_empty"
-        android:textSize="13sp" android:textColor="@color/text_secondary"
-        android:gravity="center" android:layout_marginTop="@dimen/spacing_md"
+    <TextView android:id="@+id/tvHistoryEmpty" android:text="@string/history_empty"
+        android:textAppearance="@style/TextAppearance.C2Monitor.Body" android:gravity="center"
+        android:padding="@dimen/space_5" android:layout_width="match_parent" android:layout_height="wrap_content" />
+    <Button android:id="@+id/btnDemoRide" android:text="@string/btn_demo_ride"
+        style="@style/Widget.C2Monitor.Button.Text"
         android:layout_width="match_parent" android:layout_height="wrap_content" />
 </LinearLayout>

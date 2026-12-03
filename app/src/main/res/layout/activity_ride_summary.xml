@@ -1,79 +1,141 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
-    android:background="@color/surface_alt"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent">
-    <LinearLayout
-        android:orientation="vertical"
-        android:padding="@dimen/spacing_lg"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content">
-        <TextView android:text="@string/summary_title"
-            android:textSize="22sp" android:textStyle="bold" android:textColor="@color/text_primary"
-            android:layout_width="wrap_content" android:layout_height="wrap_content" />
-        <TextView android:id="@+id/tvDate"
-            android:textSize="12sp" android:textColor="@color/text_secondary"
-            android:layout_marginTop="@dimen/spacing_xs"
-            android:layout_width="wrap_content" android:layout_height="wrap_content" />
-        <TextView android:id="@+id/tvDistance"
-            android:textSize="34sp" android:textStyle="bold" android:textColor="@color/brand_primary"
-            android:background="@color/card_battery" android:padding="@dimen/spacing_lg"
-            android:gravity="center"
-            android:layout_marginTop="@dimen/spacing_md"
-            android:layout_width="match_parent" android:layout_height="wrap_content" />
-        <LinearLayout android:orientation="horizontal" android:layout_marginTop="@dimen/spacing_md"
+    android:id="@+id/summaryScroll" android:fillViewport="true"
+    style="@style/Widget.C2Monitor.Root"
+    android:background="@color/bg_canvas"
+    android:layout_width="match_parent" android:layout_height="match_parent">
+    <LinearLayout android:orientation="vertical" android:padding="@dimen/space_4"
+        android:layout_width="match_parent" android:layout_height="wrap_content">
+        <LinearLayout android:orientation="horizontal" android:gravity="center_vertical"
             android:layout_width="match_parent" android:layout_height="wrap_content">
-            <TextView android:id="@+id/tvMoving" android:textSize="14sp" android:background="@color/card_speed"
-                android:padding="@dimen/spacing_md" android:layout_weight="1" android:layout_width="0dp" android:layout_height="wrap_content" />
-            <View android:layout_width="@dimen/spacing_sm" android:layout_height="1dp" />
-            <TextView android:id="@+id/tvElapsed" android:textSize="14sp" android:background="@color/card_time"
-                android:padding="@dimen/spacing_md" android:layout_weight="1" android:layout_width="0dp" android:layout_height="wrap_content" />
+            <ImageButton android:id="@+id/btnBack" android:contentDescription="@string/action_back"
+                android:src="@drawable/ic_back" android:tint="@color/text_primary"
+                    style="@style/Widget.C2Monitor.Button.Icon"
+                android:layout_width="@dimen/touch_target_min" android:layout_height="@dimen/touch_target_min" />
+            <LinearLayout android:orientation="vertical" android:layout_marginStart="@dimen/space_2"
+                android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content">
+                <TextView android:text="@string/summary_title"
+                    android:textAppearance="@style/TextAppearance.C2Monitor.TitleSection"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content" />
+                <TextView android:id="@+id/tvDate" android:textAppearance="@style/TextAppearance.C2Monitor.Caption"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content" />
+            </LinearLayout>
         </LinearLayout>
-        <LinearLayout android:orientation="horizontal" android:layout_marginTop="@dimen/spacing_sm"
+        <TextView android:id="@+id/tvUnavailable" android:text="@string/summary_unavailable"
+            android:textAppearance="@style/TextAppearance.C2Monitor.Body"
+            android:visibility="gone" android:padding="@dimen/space_5"
+            android:layout_width="match_parent" android:layout_height="wrap_content" />
+        <!-- 内容短于一屏时，剩余空间按权重分给图表和轨迹；内容更长时保持自然高度并滚动。 -->
+        <LinearLayout android:id="@+id/summaryContent" android:orientation="vertical"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_weight="1">
+
+        <!-- 主指标 + 四项次要指标合成一张卡：一屏一卡，减少分隔与留白。 -->
+        <LinearLayout android:orientation="vertical" android:background="@drawable/bg_card"
+            android:padding="@dimen/space_4" android:layout_marginTop="@dimen/space_3"
             android:layout_width="match_parent" android:layout_height="wrap_content">
-            <TextView android:id="@+id/tvAvgMoving" android:textSize="14sp" android:background="@color/card_trip"
-                android:padding="@dimen/spacing_md" android:layout_weight="1" android:layout_width="0dp" android:layout_height="wrap_content" />
-            <View android:layout_width="@dimen/spacing_sm" android:layout_height="1dp" />
-            <TextView android:id="@+id/tvAvgElapsed" android:textSize="14sp" android:background="@color/card_trip"
-                android:padding="@dimen/spacing_md" android:layout_weight="1" android:layout_width="0dp" android:layout_height="wrap_content" />
+            <TextView android:id="@+id/tvDistance" android:textAppearance="@style/TextAppearance.C2Monitor.DisplaySummary"
+                android:layout_width="match_parent" android:layout_height="wrap_content" />
+            <LinearLayout android:orientation="horizontal" android:layout_marginTop="@dimen/space_2"
+                android:layout_width="match_parent" android:layout_height="wrap_content">
+                <LinearLayout android:orientation="vertical" android:layout_width="0dp"
+                    android:layout_weight="1" android:layout_height="wrap_content">
+                    <TextView android:text="@string/summary_moving"
+                        android:textAppearance="@style/TextAppearance.C2Monitor.Caption"
+                        android:maxLines="1" android:ellipsize="end"
+                        android:layout_width="match_parent" android:layout_height="wrap_content" />
+                    <TextView android:id="@+id/tvMoving" android:textAppearance="@style/TextAppearance.C2Monitor.NumberItem"
+                        android:layout_width="wrap_content" android:layout_height="wrap_content" />
+                </LinearLayout>
+                <LinearLayout android:orientation="vertical" android:layout_width="0dp"
+                    android:layout_weight="1" android:layout_height="wrap_content">
+                    <TextView android:text="@string/summary_elapsed"
+                        android:textAppearance="@style/TextAppearance.C2Monitor.Caption"
+                        android:maxLines="1" android:ellipsize="end"
+                        android:layout_width="match_parent" android:layout_height="wrap_content" />
+                    <TextView android:id="@+id/tvElapsed" android:textAppearance="@style/TextAppearance.C2Monitor.NumberItem"
+                        android:layout_width="wrap_content" android:layout_height="wrap_content" />
+                </LinearLayout>
+                <LinearLayout android:orientation="vertical" android:layout_width="0dp"
+                    android:layout_weight="1" android:layout_height="wrap_content">
+                    <TextView android:text="@string/summary_avg_moving"
+                        android:textAppearance="@style/TextAppearance.C2Monitor.Caption"
+                        android:maxLines="1" android:ellipsize="end"
+                        android:layout_width="match_parent" android:layout_height="wrap_content" />
+                    <TextView android:id="@+id/tvAvgMoving" android:textAppearance="@style/TextAppearance.C2Monitor.NumberItem"
+                        android:layout_width="wrap_content" android:layout_height="wrap_content" />
+                </LinearLayout>
+            </LinearLayout>
+            <LinearLayout android:orientation="horizontal" android:layout_marginTop="@dimen/space_1"
+                android:layout_width="match_parent" android:layout_height="wrap_content">
+                <LinearLayout android:orientation="vertical" android:layout_width="0dp"
+                    android:layout_weight="1" android:layout_height="wrap_content">
+                    <TextView android:text="@string/summary_avg_elapsed"
+                        android:textAppearance="@style/TextAppearance.C2Monitor.Caption"
+                        android:maxLines="1" android:ellipsize="end"
+                        android:layout_width="match_parent" android:layout_height="wrap_content" />
+                    <TextView android:id="@+id/tvAvgElapsed" android:textAppearance="@style/TextAppearance.C2Monitor.NumberItem"
+                        android:layout_width="wrap_content" android:layout_height="wrap_content" />
+                </LinearLayout>
+                <LinearLayout android:orientation="vertical" android:layout_width="0dp"
+                    android:layout_weight="1" android:layout_height="wrap_content">
+                    <TextView android:text="@string/summary_max_label"
+                        android:textAppearance="@style/TextAppearance.C2Monitor.Caption"
+                        android:maxLines="1" android:ellipsize="end"
+                        android:layout_width="match_parent" android:layout_height="wrap_content" />
+                    <TextView android:id="@+id/tvMax" android:textAppearance="@style/TextAppearance.C2Monitor.NumberItem"
+                        android:layout_width="wrap_content" android:layout_height="wrap_content" />
+                </LinearLayout>
+                <View android:layout_width="0dp" android:layout_weight="1" android:layout_height="1dp" />
+            </LinearLayout>
         </LinearLayout>
-        <TextView android:id="@+id/tvMax" android:textSize="14sp" android:textColor="@color/text_primary"
-            android:layout_marginTop="@dimen/spacing_sm"
-            android:layout_width="match_parent" android:layout_height="wrap_content" />
-        <TextView android:text="@string/summary_chart_title" android:textSize="14sp" android:textStyle="bold"
-            android:textColor="@color/text_primary" android:layout_marginTop="@dimen/spacing_lg"
-            android:layout_width="wrap_content" android:layout_height="wrap_content" />
-        <com.example.c2monitor.ui.ChartView android:id="@+id/chart"
-            android:background="@color/surface" android:layout_marginTop="@dimen/spacing_sm"
-            android:layout_width="match_parent" android:layout_height="160dp" />
-        <TextView android:text="@string/summary_track_title" android:textSize="14sp" android:textStyle="bold"
-            android:textColor="@color/text_primary" android:layout_marginTop="@dimen/spacing_lg"
-            android:layout_width="wrap_content" android:layout_height="wrap_content" />
-        <com.example.c2monitor.ui.TrackSketchView android:id="@+id/track"
-            android:background="@color/surface" android:layout_marginTop="@dimen/spacing_sm"
-            android:layout_width="match_parent" android:layout_height="220dp" />
-        <TextView android:id="@+id/tvReplayInfo" android:text="@string/replay_not_started"
-            android:textSize="14sp" android:textColor="@color/text_primary"
-            android:layout_marginTop="@dimen/spacing_sm"
-            android:layout_width="match_parent" android:layout_height="wrap_content" />
-        <LinearLayout android:orientation="horizontal" android:layout_marginTop="@dimen/spacing_sm"
+
+        <!-- 图表标题与电量摘要合并到一行，省掉独立标题行。 -->
+        <LinearLayout android:orientation="horizontal" android:gravity="bottom"
+            android:layout_marginTop="@dimen/space_3" android:layout_width="match_parent"
+            android:layout_height="wrap_content">
+            <TextView android:text="@string/summary_chart_title"
+                android:textAppearance="@style/TextAppearance.C2Monitor.TitleSection"
+                android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" />
+            <TextView android:id="@+id/tvChartSummary" android:textAppearance="@style/TextAppearance.C2Monitor.Caption"
+                android:layout_width="wrap_content" android:layout_height="wrap_content" />
+        </LinearLayout>
+        <com.example.c2monitor.ui.ChartView android:id="@+id/chart" android:background="@drawable/bg_card"
+            android:clipToOutline="true"
+            android:layout_marginTop="@dimen/space_2" android:layout_width="match_parent"
+            android:layout_height="132dp" android:layout_weight="1" />
+
+        <LinearLayout android:orientation="horizontal" android:gravity="bottom"
+            android:layout_marginTop="@dimen/space_3" android:layout_width="match_parent"
+            android:layout_height="wrap_content">
+            <TextView android:text="@string/summary_track_title"
+                android:textAppearance="@style/TextAppearance.C2Monitor.TitleSection"
+                android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" />
+            <TextView android:id="@+id/tvReplayInfo" android:text="@string/replay_not_started"
+                android:textAppearance="@style/TextAppearance.C2Monitor.Caption"
+                android:maxLines="1" android:ellipsize="end"
+                android:layout_width="wrap_content" android:layout_height="wrap_content" />
+        </LinearLayout>
+        <com.example.c2monitor.ui.TrackSketchView android:id="@+id/track" android:background="@drawable/bg_card"
+            android:clipToOutline="true"
+            android:layout_marginTop="@dimen/space_2" android:layout_width="match_parent"
+            android:layout_height="136dp" android:layout_weight="1" />
+        <LinearLayout android:orientation="horizontal" android:layout_marginTop="@dimen/space_2"
             android:layout_width="match_parent" android:layout_height="wrap_content">
-            <Button android:id="@+id/btnReplay" android:text="@string/btn_replay"
-                android:textSize="13sp" android:minHeight="@dimen/touch_target"
+            <Button android:id="@+id/btnReplay" android:text="@string/btn_replay" style="@style/Widget.C2Monitor.Button.Secondary"
                 android:layout_weight="2" android:layout_width="0dp" android:layout_height="wrap_content" />
-            <Button android:id="@+id/btnReplaySpeed" android:text="@string/btn_replay_speed"
-                android:textSize="13sp" android:minHeight="@dimen/touch_target"
-                android:layout_weight="1" android:layout_width="0dp" android:layout_height="wrap_content" />
+            <Button android:id="@+id/btnReplaySpeed" android:text="@string/btn_replay_speed" style="@style/Widget.C2Monitor.Button.Secondary"
+                android:layout_marginStart="@dimen/space_2" android:layout_weight="1" android:layout_width="0dp" android:layout_height="wrap_content" />
         </LinearLayout>
-        <TextView android:text="@string/export_title"
-            android:textSize="14sp" android:textStyle="bold" android:textColor="@color/text_primary"
-            android:layout_marginTop="@dimen/spacing_lg"
-            android:layout_width="wrap_content" android:layout_height="wrap_content" />
-        <Button android:id="@+id/btnExportCsv" android:text="@string/btn_export_csv"
-            android:layout_marginTop="@dimen/spacing_sm"
-            android:layout_width="match_parent" android:layout_height="wrap_content" />
-        <Button android:id="@+id/btnExportGpx" android:text="@string/btn_export_gpx"
-            android:layout_marginTop="@dimen/spacing_sm"
-            android:layout_width="match_parent" android:layout_height="wrap_content" />
+
+        <!-- 导出：两枚按钮并排，去掉独立分区标题。 -->
+        <LinearLayout android:orientation="horizontal" android:layout_marginTop="@dimen/space_3"
+            android:layout_width="match_parent" android:layout_height="wrap_content">
+            <Button android:id="@+id/btnExportCsv" android:text="@string/btn_export_csv" style="@style/Widget.C2Monitor.Button.Secondary"
+                android:layout_weight="1" android:layout_width="0dp" android:layout_height="wrap_content" />
+            <Button android:id="@+id/btnExportGpx" android:text="@string/btn_export_gpx" style="@style/Widget.C2Monitor.Button.Secondary"
+                android:layout_marginStart="@dimen/space_2" android:layout_weight="1" android:layout_width="0dp" android:layout_height="wrap_content" />
+        </LinearLayout>
+        </LinearLayout>
     </LinearLayout>
 </ScrollView>

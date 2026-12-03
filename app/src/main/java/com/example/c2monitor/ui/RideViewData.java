@@ -22,6 +22,11 @@ public final class RideViewData {
         return String.format(Locale.US, "%.2f km", meters / 1000.0);
     }
 
+    public static String formatSpeedValue(double kmh) {
+        return !Double.isNaN(kmh) && !Double.isInfinite(kmh) && kmh >= 0
+                ? String.format(Locale.US, "%.1f", kmh) : "--";
+    }
+
     /** 触发原因标签：开始方式 + 结束方式；未知值显示为“未知”，不猜手动。 */
     public static String triggerLabel(String origin, String endReason) {
         String o = com.example.c2monitor.data.RideRepository.normalizeReason(origin);

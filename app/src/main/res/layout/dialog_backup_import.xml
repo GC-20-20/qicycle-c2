@@ -3,7 +3,7 @@
     android:layout_width="match_parent" android:layout_height="wrap_content">
     <LinearLayout android:orientation="vertical" android:padding="@dimen/spacing_lg"
         android:layout_width="match_parent" android:layout_height="wrap_content">
-        <TextView android:id="@+id/tvBackupSummary" android:textSize="15sp" android:textStyle="bold"
+        <TextView android:id="@+id/tvBackupSummary" android:textAppearance="@style/TextAppearance.C2Monitor.TitleItem"
             android:textColor="@color/text_primary" android:layout_width="match_parent" android:layout_height="wrap_content" />
         <TextView android:text="@string/backup_duplicates" android:textStyle="bold" android:layout_marginTop="@dimen/spacing_md"
             android:textColor="@color/text_primary" android:layout_width="match_parent" android:layout_height="wrap_content" />
@@ -31,7 +31,7 @@
             android:layout_width="match_parent" android:layout_height="wrap_content" />
         <CheckBox android:id="@+id/cbUseAutoRecord" android:text="@string/backup_use_auto_record"
             android:layout_width="match_parent" android:layout_height="wrap_content" />
-        <TextView android:id="@+id/tvBackupSettingsValues" android:textSize="12sp" android:textColor="@color/text_secondary"
+        <TextView android:id="@+id/tvBackupSettingsValues" android:textAppearance="@style/TextAppearance.C2Monitor.Caption" android:textColor="@color/text_secondary"
             android:layout_marginTop="@dimen/spacing_sm" android:layout_width="match_parent" android:layout_height="wrap_content" />
     </LinearLayout>
 </ScrollView>

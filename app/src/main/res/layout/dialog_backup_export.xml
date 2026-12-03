@@ -3,7 +3,7 @@
     android:layout_width="match_parent" android:layout_height="wrap_content">
     <LinearLayout android:orientation="vertical" android:padding="@dimen/spacing_lg"
         android:layout_width="match_parent" android:layout_height="wrap_content">
-        <TextView android:text="@string/backup_title" android:textSize="18sp" android:textStyle="bold"
+        <TextView android:text="@string/backup_title" android:textAppearance="@style/TextAppearance.C2Monitor.TitleSection"
             android:textColor="@color/text_primary" android:layout_width="match_parent" android:layout_height="wrap_content" />
         <CheckBox android:id="@+id/cbBackupRides" android:text="@string/backup_rides" android:checked="true" android:enabled="false"
             android:textColor="@color/text_primary" android:layout_width="match_parent" android:layout_height="wrap_content" />
@@ -13,7 +13,7 @@
             android:textColor="@color/text_primary" android:layout_width="match_parent" android:layout_height="wrap_content" />
         <CheckBox android:id="@+id/cbBackupAutoRecord" android:text="@string/backup_auto_record" android:checked="true"
             android:textColor="@color/text_primary" android:layout_width="match_parent" android:layout_height="wrap_content" />
-        <TextView android:text="@string/backup_privacy" android:textSize="12sp" android:textColor="@color/text_secondary"
+        <TextView android:text="@string/backup_privacy" android:textAppearance="@style/TextAppearance.C2Monitor.Caption" android:textColor="@color/text_secondary"
             android:layout_marginTop="@dimen/spacing_sm" android:layout_width="match_parent" android:layout_height="wrap_content" />
     </LinearLayout>
 </ScrollView>

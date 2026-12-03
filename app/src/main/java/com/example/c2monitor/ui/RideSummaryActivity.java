@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.content.Context;
 import android.os.Bundle;
 import android.os.Handler;
+import android.view.View;
 import android.widget.Button;
 import android.widget.TextView;
 
@@ -33,7 +34,7 @@ public class RideSummaryActivity extends Activity {
                     Math.max(0, Math.round(progress * (track.frameCount() - 1))));
             track.setReplayIndex(idx);
             TrackReplay.Frame f = track.frameAt(idx);
-            if (f != null) replayInfo.setText(getString(R.string.replay_info, f.speedKmh, f.batteryPct));
+            if (f != null) replayInfo.setText(replayInfoText(f));
             if (progress >= 1f) { stopReplay(); return; }
             replayHandler.postDelayed(this, 60);
         }
@@ -42,6 +43,7 @@ public class RideSummaryActivity extends Activity {
     private TextView replayInfo;
     private Button btnReplay, btnSpeed;
     private boolean playing;
+    private boolean resumeAfterPause;
     private long replayStartMs;      // 当前时间锚点
     private long replayAnchorMs;     // 切换倍速时的播放时间锚点
     private long replayAnchorElapsed; // 切换倍速时已播放的虚拟时长
@@ -52,19 +54,31 @@ public class RideSummaryActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_ride_summary);
+        applySafeAreaInsets();
         repo = new RideRepository(this);
         final long id = getIntent().getLongExtra("ride_id", -1);
+        findViewById(R.id.btnBack).setOnClickListener(v -> {
+            finish();
+            overridePendingTransition(R.anim.activity_fade_in, R.anim.activity_fade_out);
+        });
         final RideRepository.RideDetail d = repo.getRide(id);
-        if (d == null) { finish(); return; }
+        if (d == null) {
+            View unavailable = findViewById(R.id.tvUnavailable);
+            View back = findViewById(R.id.btnBack);
+            unavailable.setVisibility(View.VISIBLE);
+            back.setVisibility(View.VISIBLE);
+            findViewById(R.id.summaryContent).setVisibility(View.GONE);
+            return;
+        }
 
         ((TextView) findViewById(R.id.tvDate)).setText(new Date(d.startMs).toLocaleString()
                 + "\n" + RideViewData.triggerLabel(this, d.origin, d.endReason));
         ((TextView) findViewById(R.id.tvDistance)).setText(RideViewData.formatDistance(d.distanceM));
-        ((TextView) findViewById(R.id.tvMoving)).setText(getString(R.string.summary_moving, RideViewData.formatDuration(d.movingMs)));
-        ((TextView) findViewById(R.id.tvElapsed)).setText(getString(R.string.summary_elapsed, RideViewData.formatDuration(d.elapsedMs)));
-        ((TextView) findViewById(R.id.tvAvgMoving)).setText(getString(R.string.summary_avg_moving, d.avgMovingKmh));
-        ((TextView) findViewById(R.id.tvAvgElapsed)).setText(getString(R.string.summary_avg_elapsed, d.avgSpeedKmh));
-        ((TextView) findViewById(R.id.tvMax)).setText(getString(R.string.summary_max, d.maxSpeedKmh, d.source));
+        ((TextView) findViewById(R.id.tvMoving)).setText(getString(R.string.summary_duration_value, RideViewData.formatDuration(d.movingMs)));
+        ((TextView) findViewById(R.id.tvElapsed)).setText(getString(R.string.summary_duration_value, RideViewData.formatDuration(d.elapsedMs)));
+        ((TextView) findViewById(R.id.tvAvgMoving)).setText(getString(R.string.summary_speed_value, d.avgMovingKmh));
+        ((TextView) findViewById(R.id.tvAvgElapsed)).setText(getString(R.string.summary_speed_value, d.avgSpeedKmh));
+        ((TextView) findViewById(R.id.tvMax)).setText(getString(R.string.summary_speed_value, d.maxSpeedKmh));
 
         List<RideRepository.ChartPoint> points = repo.getChartPoints(id);
         List<Double> speed = new ArrayList<>(), battery = new ArrayList<>();
@@ -76,10 +90,22 @@ public class RideSummaryActivity extends Activity {
         }
         ChartView chart = findViewById(R.id.chart);
         chart.setDual(speed, battery, times);
+        List<Integer> batteryPct = new ArrayList<>();
+        for (double b : battery) batteryPct.add((int) b);
+        ((TextView) findViewById(R.id.tvChartSummary)).setText(
+                com.example.c2monitor.domain.ChartAnnotations.summaryText(this, speed, batteryPct));
 
         track = findViewById(R.id.track);
         track.setTrack(points);
         replayInfo = findViewById(R.id.tvReplayInfo);
+        // 回放信息每秒刷新：等宽字体 + 按最宽状态预留宽度，
+        // 速度/电量位数变化时这一行不会抖动，也不会推动左侧标题。
+        replayInfo.setTypeface(android.graphics.Typeface.MONOSPACE);
+        float widest = Math.max(replayInfo.getPaint().measureText(
+                        getString(R.string.replay_info, 88.8, 100)),
+                replayInfo.getPaint().measureText(getString(R.string.replay_no_points)));
+        replayInfo.setMinWidth((int) Math.ceil(widest));
+        replayInfo.setGravity(android.view.Gravity.END);
         btnReplay = findViewById(R.id.btnReplay);
         btnSpeed = findViewById(R.id.btnReplaySpeed);
         btnReplay.setOnClickListener(v -> {
@@ -103,6 +129,30 @@ public class RideSummaryActivity extends Activity {
         findViewById(R.id.btnExportCsv).setOnClickListener(v -> RideExporter.exportCsv(this, repo, id));
         findViewById(R.id.btnExportGpx).setOnClickListener(v ->
                 RideExporter.exportGpx(this, repo, id, d.startMs));
+    }
+
+    /** 与 MainActivity 同一套版本分级安全区：API 30+ 补 systemBars/刘海，更早版本走 fitsSystemWindows。 */
+    private void applySafeAreaInsets() {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.R) return;
+        View root = findViewById(R.id.summaryScroll);
+        if (root == null) return;
+        root.setOnApplyWindowInsetsListener((v, insets) -> {
+            android.graphics.Insets bars = insets.getInsets(
+                    android.view.WindowInsets.Type.systemBars()
+                            | android.view.WindowInsets.Type.displayCutout());
+            v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+            return insets;
+        });
+        root.requestApplyInsets();
+    }
+
+    /** 未知电量（-1）显示为“--”，不要伪装成 0%。 */
+    private String replayInfoText(TrackReplay.Frame f) {
+        if (f.batteryPct < 0) {
+            return getString(R.string.replay_info_no_battery,
+                    Double.isNaN(f.speedKmh) ? 0d : f.speedKmh);
+        }
+        return getString(R.string.replay_info, Double.isNaN(f.speedKmh) ? 0d : f.speedKmh, f.batteryPct);
     }
 
     /** 当前已播放的虚拟时长；倍速改变时通过重设锚点保持连续。 */
@@ -129,6 +179,28 @@ public class RideSummaryActivity extends Activity {
         replayHandler.removeCallbacks(replayTick);
         btnReplay.setText(R.string.btn_replay_restart);
         replayInfo.setText(R.string.replay_finished);
+    }
+
+    @Override
+    protected void onPause() {
+        // 只摘掉回调，保留进度与按钮文案：回到前台从原位继续，而不是从头重播。
+        resumeAfterPause = playing;
+        replayHandler.removeCallbacks(replayTick);
+        super.onPause();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (resumeAfterPause) {
+            resumeAfterPause = false;
+            if (playing) {
+                // 重设时间锚点，暂停期间的时长不计入回放。
+                replayAnchorMs = System.currentTimeMillis();
+                replayHandler.removeCallbacks(replayTick);
+                replayHandler.post(replayTick);
+            }
+        }
     }
 
     @Override

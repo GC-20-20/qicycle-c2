@@ -35,7 +35,9 @@ public class SettingsActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_settings);
+        applySafeAreaInsets();
         setTitle(getString(R.string.settings_title));
+        findViewById(R.id.btnSettingsBack).setOnClickListener(v -> finish());
         repo = new RideRepository(this);
         originalLanguage = LocaleManager.getChoice(this);
         bindRuleText();
@@ -116,6 +118,24 @@ public class SettingsActivity extends Activity {
         } else if (!backupManager.isBusy() && backupManager.getRetained() != null) showImportDialog();
     }
 
+    /**
+     * 与 MainActivity 同一套版本分级安全区：API 30+ 由 WindowInsets 补
+     * systemBars/刘海，更早版本走 Widget.C2Monitor.Root 的 fitsSystemWindows。
+     */
+    private void applySafeAreaInsets() {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.R) return;
+        View root = findViewById(R.id.settingsRoot);
+        if (root == null) return;
+        root.setOnApplyWindowInsetsListener((v, insets) -> {
+            android.graphics.Insets bars = insets.getInsets(
+                    android.view.WindowInsets.Type.systemBars()
+                            | android.view.WindowInsets.Type.displayCutout());
+            v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+            return insets;
+        });
+        root.requestApplyInsets();
+    }
+
     private void bindBindingRow() {
         android.widget.TextView tv = findViewById(R.id.tvBinding);
         Button btn = findViewById(R.id.btnUnbind);
@@ -139,6 +159,7 @@ public class SettingsActivity extends Activity {
             btn.setOnClickListener(v -> new android.app.AlertDialog.Builder(this)
                     .setTitle(R.string.unbind_title)
                     .setMessage(R.string.unbind_message)
+                    .setNegativeButton(R.string.unbind_cancel, null)
                     .setPositiveButton(R.string.unbind_positive, (d, w) -> {
                         com.example.c2monitor.data.DeviceBinding.unbind(this);
                         // 通知运行中的服务解绑并回到扫描流程；未运行则下次启动自然进入扫描。
@@ -148,7 +169,6 @@ public class SettingsActivity extends Activity {
                         }
                         bindBindingRow();
                     })
-                    .setNegativeButton(R.string.unbind_cancel, null)
                     .show());
         }
     }
@@ -161,17 +181,13 @@ public class SettingsActivity extends Activity {
                 findViewById(R.id.btnLangEnglish)
         };
         String[] choices = {LocaleManager.FOLLOW_SYSTEM, LocaleManager.CHINESE, LocaleManager.ENGLISH};
-        // 与首页三个 Tab 完全一致的样式：选中圆角蓝底白字，未选中白底深色字，去掉方形阴影。
+        // Shared navigation selector: pale-brand selected state, focus ring, no platform shadow.
         for (int i = 0; i < buttons.length; i++) {
             boolean active = choices[i].equals(choice);
             buttons[i].setElevation(0f);
-            if (active) {
-                buttons[i].setBackgroundResource(R.drawable.bg_tab_active);
-                buttons[i].setTextColor(getColorCompat(R.color.surface));
-            } else {
-                buttons[i].setBackgroundColor(getColorCompat(R.color.surface));
-                buttons[i].setTextColor(getColorCompat(R.color.text_primary));
-            }
+            buttons[i].setActivated(active);
+            buttons[i].setSelected(active);
+            buttons[i].setTextColor(getColorCompat(active ? R.color.brand_primary : R.color.text_primary));
         }
         buttons[0].setOnClickListener(v -> setLanguage(choices[0]));
         buttons[1].setOnClickListener(v -> setLanguage(choices[1]));
