@@ -20,8 +20,24 @@ public final class ChartAnnotations {
         return c.getString(com.example.c2monitor.R.string.chart_peak, max);
     }
 
-    public static String batteryText(String prefix, int pct) {
-        if (pct < 0 || pct > 100) return prefix + " --";
-        return String.format(Locale.US, "%s %d%%", prefix, pct);
+    /**
+     * 图下一行的固定摘要：只写电量起止（峰值速度已在指标区单独展示，避免重复）。
+     * 文字不画在图里，数据量、字号和语言变化都不会造成遮挡。
+     */
+    public static String summaryText(android.content.Context c, java.util.List<Double> speeds,
+                                     java.util.List<Integer> battery) {
+        int first = -1, last = -1;
+        if (battery != null) {
+            for (int i = 0; i < battery.size(); i++) {
+                Integer b = battery.get(i);
+                if (b != null && b >= 0 && b <= 100) { if (first < 0) first = i; last = i; }
+            }
+        }
+        if (first < 0) return c.getString(com.example.c2monitor.R.string.chart_battery_none);
+        if (first == last)
+            return c.getString(com.example.c2monitor.R.string.chart_battery_only, battery.get(first));
+        return c.getString(com.example.c2monitor.R.string.chart_battery_range,
+                battery.get(first), battery.get(last));
     }
+
 }

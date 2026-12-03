@@ -21,6 +21,15 @@ public final class ChartSmoothing {
         };
     }
 
+    /**
+     * 不分配数组的版本：把两个控制点写进调用方复用的 out[0..1]。
+     * onDraw 每帧要算上千段，避免逐段 new double[] 造成 GC 抖动。
+     */
+    public static void controlY(double y0, double y1, double y2, double y3, double[] out) {
+        out[0] = y1 + (y2 - y0) / 6.0;
+        out[1] = y2 - (y3 - y1) / 6.0;
+    }
+
     /** 端点钳制：首段用 y0 代替不存在的 y[-1]，末段用 yn 代替不存在的 y[n+1]。 */
     public static double yAt(double[] ys, int i) {
         if (i < 0) return ys[0];
