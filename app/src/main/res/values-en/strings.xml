@@ -2,7 +2,7 @@
 <resources>
     <!-- App / title -->
     <string name="app_name">C2 Ride</string>
-    <string name="title_main">QiCYCLE C2 Ride Recorder</string>
+    <string name="title_main">QiCYCLE C2 Ride</string>
 
     <!-- Tabs -->
     <string name="tab_live">Live</string>

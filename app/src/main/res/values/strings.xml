@@ -2,7 +2,7 @@
 <resources>
     <!-- App / 标题 -->
     <string name="app_name">C2 骑行</string>
-    <string name="title_main">QiCYCLE C2 骑行记录</string>
+    <string name="title_main">QiCYCLE C2 Ride</string>
 
     <!-- 三个 Tab -->
     <string name="tab_live">实时</string>
