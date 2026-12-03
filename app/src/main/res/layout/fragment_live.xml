@@ -69,18 +69,18 @@
                     android:layout_marginTop="@dimen/space_1"
                     android:layout_width="match_parent" android:layout_height="wrap_content" />
             </LinearLayout>
-            <View android:layout_width="@dimen/space_2" android:layout_height="1dp" />
-            <LinearLayout android:orientation="vertical" android:background="@drawable/bg_card"
-                android:paddingStart="@dimen/space_3" android:paddingEnd="@dimen/space_3"
-                android:paddingTop="@dimen/space_3" android:paddingBottom="@dimen/space_3"
-                android:layout_width="wrap_content" android:layout_height="wrap_content">
-                <TextView android:text="@string/label_battery" android:textAppearance="@style/TextAppearance.C2Monitor.Caption"
-                    android:maxLines="1" android:layout_width="wrap_content" android:layout_height="wrap_content" />
-                <TextView android:id="@+id/tvBattery" android:textAppearance="@style/TextAppearance.C2Monitor.MetricValue"
-                    android:visibility="invisible"
-                    android:layout_marginTop="@dimen/space_1"
-                    android:layout_width="match_parent" android:layout_height="wrap_content" />
-            </LinearLayout>
+        </LinearLayout>
+        <LinearLayout android:orientation="horizontal" android:background="@drawable/bg_card"
+            android:paddingStart="@dimen/space_3" android:paddingEnd="@dimen/space_3"
+            android:paddingTop="@dimen/space_3" android:paddingBottom="@dimen/space_3"
+            android:layout_marginTop="@dimen/space_3"
+            android:layout_width="match_parent" android:layout_height="wrap_content">
+            <TextView android:text="@string/label_battery" android:textAppearance="@style/TextAppearance.C2Monitor.Caption"
+                android:maxLines="1" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+            <TextView android:id="@+id/tvBattery" android:textAppearance="@style/TextAppearance.C2Monitor.MetricValue"
+                android:visibility="invisible"
+                android:layout_marginStart="@dimen/space_4"
+                android:layout_width="wrap_content" android:layout_height="wrap_content" />
         </LinearLayout>
 
         <TextView android:id="@+id/tvGps" android:text="@string/gps_waiting"
