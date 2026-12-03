@@ -3,7 +3,6 @@
     <!-- App / 标题 -->
     <string name="app_name">C2 骑行</string>
     <string name="title_main">QiCYCLE C2 骑行记录</string>
-    <string name="subtitle_main">自动连接 · 只读 BLE · 本地记录 · 不登录</string>
 
     <!-- 三个 Tab -->
     <string name="tab_live">实时</string>
@@ -101,7 +100,7 @@
     <string name="settings_auto_desc">自动开始 / 结束骑行\n无需点击开始，系统按速度和距离自动记录</string>
     <string name="settings_rules_title">判定口径（只读）</string>
     <string name="settings_about">关于</string>
-    <string name="settings_about_text">版本 1.0-beta（测试版）\n纯离线运行，不登录云端，不写入车辆，不刷固件。</string>
+    <string name="settings_about_text">版本 1.0-beta（测试版）</string>
     <string name="rule_start">自动开始：BLE 速度 ≥ %1$.0f km/h 持续 %2$d 秒，仅 BLE，不 GPS 兜底</string>
     <string name="rule_pause">自动暂停 / 恢复：≤ %1$.1f km/h 持续 %2$d 秒暂停；&gt; %3$.0f km/h 持续 %4$d 秒恢复</string>
     <string name="rule_stop">自动结束：停稳 ≤ %1$.0f km/h 持续 %2$d 分钟，先通知，%3$d 秒无操作后结束</string>

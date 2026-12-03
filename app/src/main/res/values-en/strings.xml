@@ -3,7 +3,6 @@
     <!-- App / title -->
     <string name="app_name">C2 Ride</string>
     <string name="title_main">QiCYCLE C2 Ride Recorder</string>
-    <string name="subtitle_main">Auto-connect · Read-only BLE · Local recording · No login</string>
 
     <!-- Tabs -->
     <string name="tab_live">Live</string>
@@ -101,7 +100,7 @@
     <string name="settings_auto_desc">Start / stop rides automatically\nNo need to tap Start — recording follows speed and distance</string>
     <string name="settings_rules_title">Detection rules (read-only)</string>
     <string name="settings_about">About</string>
-    <string name="settings_about_text">Version 1.0-beta (Beta)\nFully offline — no cloud login, no vehicle writes, no firmware flashing.</string>
+    <string name="settings_about_text">Version 1.0-beta (Beta)</string>
     <string name="rule_start">Auto start: BLE speed ≥ %1$.0f km/h for %2$d s (BLE only, no GPS fallback)</string>
     <string name="rule_pause">Auto pause / resume: ≤ %1$.1f km/h for %2$d s pauses; &gt; %3$.0f km/h for %4$d s resumes</string>
     <string name="rule_stop">Auto stop: ≤ %1$.0f km/h for %2$d min → notify first, save after %3$d s with no action</string>

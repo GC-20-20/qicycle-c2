@@ -2,9 +2,9 @@
 
 [中文](ui-design-system.md) | English
 
-- Document version: 1.2
+- Document version: 3.1
 - Revised: 2026-12-03
-- Status: Pending user approval; this round defines guidelines only and does not change UI code
+- Status: Implemented; guidelines and implementation are kept in sync, related UI code is committed and covered by regression gates
 - Scope: All C2 Monitor Android screens, notifications, dialogs, charts, track views, and future UI
 - Implementation boundaries: minSdk 23, Java/XML Views, no third-party UI runtime libraries, no network permission, fully offline
 - Relationship to code: This document defines design intent and acceptance criteria. Implementation uses project-local styles, drawables, and lightweight components; it does not introduce Material Components, XUI, or QMUI as runtime libraries

@@ -48,7 +48,9 @@ Auto-record rules (also shown in Settings):
 │       └── java_check/             # plain-Java assertions (run manually, see below)
 ├── docs/
 │   ├── CHANGELOG.md                # release notes
-│   └── ble-protocol.md             # statically analyzed protocol facts
+│   ├── ble-protocol.md             # statically analyzed protocol facts
+│   ├── ui-design-system.md         # UI design system (Chinese, source of truth)
+│   └── ui-design-system.en.md      # UI design system (English)
 ├── scripts/build.sh                # downloads JDK 17 + Android SDK on first build
 ├── build.gradle.kts / settings.gradle.kts
 └── README.md / README.en.md
@@ -85,7 +87,7 @@ In Settings, choose **Back up all data**, select the contents and pick a save lo
 
 ## Regression checks
 
-`app/src/java_check/` contains plain-Java assertion checks (no JUnit). Compile and run them; each should print `ALL PASS`:
+`app/src/java_check/` contains 53 plain-Java assertion checks (no JUnit). Compile and run them; each should print `ALL PASS`:
 
 ```bash
 javac -encoding UTF-8 -cp app/build/intermediates/javac/debug/compileDebugJavaWithJavac/classes \

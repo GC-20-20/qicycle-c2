@@ -27,12 +27,6 @@
                 android:textAppearance="@style/TextAppearance.C2Monitor.TitlePage"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content" />
-            <TextView
-                android:text="@string/subtitle_main"
-                android:textAppearance="@style/TextAppearance.C2Monitor.Caption"
-                android:layout_marginTop="@dimen/space_1"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content" />
         </LinearLayout>
         <ImageButton
             android:id="@+id/btnSettings"

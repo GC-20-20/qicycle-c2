@@ -50,7 +50,9 @@
 │       └── java_check/             # 纯 Java 回归检查（手动运行，见下）
 ├── docs/
 │   ├── CHANGELOG.md                # 版本记录
-│   └── ble-protocol.md             # 静态分析得到的协议事实
+│   ├── ble-protocol.md             # 静态分析得到的协议事实
+│   ├── ui-design-system.md         # UI 设计规范（中文，真源）
+│   └── ui-design-system.en.md      # UI design system (English)
 ├── scripts/build.sh                # 首次构建自动下载 JDK17 + Android SDK
 ├── build.gradle.kts / settings.gradle.kts
 └── README.md
@@ -87,7 +89,7 @@ cp app/build/outputs/apk/debug/app-debug.apk out/c2-monitor-debug.apk
 
 ## 回归检查
 
-`app/src/java_check/` 下是纯 Java 断言式检查（无 JUnit 依赖），编译后逐个运行，全部应输出 `ALL PASS`：
+`app/src/java_check/` 下是纯 Java 断言式检查（无 JUnit 依赖），当前 53 组，编译后逐个运行，全部应输出 `ALL PASS`：
 
 ```bash
 javac -encoding UTF-8 -cp app/build/intermediates/javac/debug/compileDebugJavaWithJavac/classes \
