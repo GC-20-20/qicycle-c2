@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 动画时长令牌：全部界面动效从这里取，避免各处快慢不一。 -->
+    <integer name="motion_fast">200</integer>
+    <integer name="motion_standard">320</integer>
+    <integer name="motion_reveal_chart">680</integer>
+    <integer name="motion_reveal_track">820</integer>
+    <integer name="motion_reveal_bars">1100</integer>
+    <integer name="motion_stagger">120</integer>
+</resources>

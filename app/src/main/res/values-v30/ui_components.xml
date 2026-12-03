@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- API 30+ receives exact WindowInsets in MainActivity; avoid applying decor insets twice. -->
+    <style name="Widget.C2Monitor.Root" parent="">
+        <item name="android:fitsSystemWindows">false</item>
+    </style>
+</resources>

@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.C2Monitor" parent="android:Theme.Material.Light.NoActionBar" />
+    <!-- Theme is defined with component resources in ui_components.xml. -->
 </resources>

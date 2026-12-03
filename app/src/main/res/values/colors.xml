@@ -1,14 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="brand_primary">#1B6EF3</color>
-    <color name="brand_record">#E5484D</color>
-    <color name="surface">#FFFFFF</color>
-    <color name="surface_alt">#F4F6F9</color>
-    <color name="text_primary">#1A1D24</color>
-    <color name="text_secondary">#6B7280</color>
-    <color name="card_battery">#F0F7FF</color>
-    <color name="card_speed">#F0FFF4</color>
-    <color name="card_trip">#FFF8E1</color>
-    <color name="card_time">#F3E8FF</color>
-    <color name="log_bg">#F5F5F5</color>
+    <!-- Canonical semantic colors; compatibility aliases for legacy names. -->
+    <color name="brand_primary">#087F5B</color>
+    <color name="text_primary">#17211B</color>
+    <color name="text_secondary">#536158</color>
+    <color name="state_recording">#C92A2A</color>
+    <color name="state_danger_pressed">#8F1D14</color>
 </resources>

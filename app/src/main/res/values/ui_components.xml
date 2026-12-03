@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Widget.C2Monitor.Button" parent="android:Widget.Material.Button">
+        <item name="android:minWidth">@dimen/touch_target_min</item>
+        <item name="android:minHeight">@dimen/touch_target_min</item>
+        <item name="android:paddingLeft">@dimen/space_4</item>
+        <item name="android:paddingRight">@dimen/space_4</item>
+        <item name="android:textAppearance">@style/TextAppearance.C2Monitor.Label</item>
+        <item name="android:textColor">@color/text_primary</item>
+        <item name="android:stateListAnimator">@null</item>
+        <item name="android:elevation">0dp</item>
+    </style>
+    <style name="Widget.C2Monitor.Button.Primary" parent="Widget.C2Monitor.Button">
+        <item name="android:minHeight">@dimen/button_standard_height</item>
+        <item name="android:background">@drawable/bg_button_primary</item>
+        <item name="android:textColor">@color/selector_button_primary</item>
+        <item name="android:textAppearance">@style/TextAppearance.C2Monitor.Label</item>
+        <item name="android:paddingLeft">@dimen/space_4</item>
+        <item name="android:paddingRight">@dimen/space_4</item>
+    </style>
+    <style name="Widget.C2Monitor.Button.Secondary" parent="Widget.C2Monitor.Button">
+        <item name="android:minHeight">@dimen/button_standard_height</item>
+        <item name="android:background">@drawable/bg_button_secondary</item>
+        <item name="android:textColor">@color/selector_button_secondary</item>
+        <item name="android:paddingLeft">@dimen/space_4</item>
+        <item name="android:paddingRight">@dimen/space_4</item>
+    </style>
+    <style name="Widget.C2Monitor.Button.Danger" parent="Widget.C2Monitor.Button">
+        <item name="android:minHeight">@dimen/button_standard_height</item>
+        <item name="android:background">@drawable/bg_button_danger</item>
+        <item name="android:textColor">@color/selector_button_danger</item>
+        <item name="android:paddingLeft">@dimen/space_4</item>
+        <item name="android:paddingRight">@dimen/space_4</item>
+    </style>
+    <style name="Widget.C2Monitor.Button.Icon" parent="Widget.C2Monitor.Button">
+        <item name="android:minWidth">@dimen/touch_target_min</item>
+        <item name="android:minHeight">@dimen/touch_target_min</item>
+        <item name="android:padding">@dimen/space_3</item>
+        <item name="android:background">@drawable/bg_button_icon</item>
+        <item name="android:tint">@color/brand_primary</item>
+    </style>
+    <style name="Widget.C2Monitor.Button.Segmented" parent="Widget.C2Monitor.Button.Secondary">
+        <item name="android:background">@drawable/bg_tab_active</item>
+        <item name="android:textColor">@color/selector_nav_text</item>
+        <item name="android:minWidth">@dimen/touch_target_min</item>
+        <item name="android:minHeight">@dimen/button_standard_height</item>
+    </style>
+    <style name="Widget.C2Monitor.Button.Text" parent="Widget.C2Monitor.Button">
+        <item name="android:background">@drawable/bg_button_text</item>
+        <item name="android:textColor">@color/brand_primary</item>
+        <item name="android:paddingLeft">@dimen/space_3</item>
+        <item name="android:paddingRight">@dimen/space_3</item>
+    </style>
+    <style name="Widget.C2Monitor.ListItem" parent="android:Widget.Material">
+        <item name="android:minWidth">@dimen/touch_target_min</item>
+        <item name="android:minHeight">@dimen/touch_target_min</item>
+        <item name="android:background">@drawable/bg_list_item</item>
+        <item name="android:padding">@dimen/space_4</item>
+        <item name="android:focusable">true</item>
+        <item name="android:clickable">true</item>
+    </style>
+    <style name="Widget.C2Monitor.StateView" parent="android:Widget.Material">
+        <item name="android:padding">@dimen/space_5</item>
+        <item name="android:background">@drawable/bg_card</item>
+        <item name="android:textAppearance">@style/TextAppearance.C2Monitor.Body</item>
+        <item name="android:textColor">@color/text_secondary</item>
+        <item name="android:gravity">center</item>
+        <item name="android:lineSpacingExtra">@dimen/space_1</item>
+    </style>
+    <style name="Widget.C2Monitor.Navigation" parent="android:Widget.Material.Button">
+        <item name="android:minWidth">@dimen/touch_target_min</item>
+        <item name="android:minHeight">@dimen/touch_target_min</item>
+        <item name="android:paddingTop">@dimen/space_2</item>
+        <item name="android:paddingBottom">@dimen/space_2</item>
+        <item name="android:textAppearance">@style/TextAppearance.C2Monitor.Caption</item>
+        <item name="android:textColor">@color/selector_nav_text</item>
+        <item name="android:background">@drawable/bg_tab_active</item>
+        <item name="android:stateListAnimator">@null</item>
+        <item name="android:elevation">0dp</item>
+        <item name="android:drawablePadding">@dimen/space_1</item>
+    </style>
+    <style name="Widget.C2Monitor.Root" parent="">
+        <item name="android:fitsSystemWindows">true</item>
+    </style>
+    <style name="Theme.C2Monitor" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:colorAccent">@color/brand_primary</item>
+        <item name="android:windowBackground">@color/bg_canvas</item>
+    </style>
+</resources>

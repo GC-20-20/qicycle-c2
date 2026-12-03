@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_enabled="false">
+        <shape android:shape="rectangle">
+            <solid android:color="@color/bg_subtle" />
+            <corners android:radius="@dimen/radius_control" />
+        </shape>
+    </item>
+    <item android:state_pressed="true">
+        <shape android:shape="rectangle">
+            <!-- 按下用更深一档的危险色，保持白字可读，不与文字同色。 -->
+            <solid android:color="@color/state_danger_pressed" />
+            <corners android:radius="@dimen/radius_control" />
+        </shape>
+    </item>
+    <item android:state_focused="true">
+        <shape android:shape="rectangle">
+            <solid android:color="@color/state_danger_subtle" />
+            <stroke android:width="2dp" android:color="@color/state_danger" />
+            <corners android:radius="@dimen/radius_control" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="@color/state_danger_subtle" />
+            <corners android:radius="@dimen/radius_control" />
+        </shape>
+    </item>
+</selector>

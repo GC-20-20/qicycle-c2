@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg_canvas">#F4F6F2</color>
+    <color name="bg_surface">#FFFFFF</color>
+    <color name="bg_subtle">#EEF2ED</color>
+    <color name="text_disabled">#8A958E</color>
+    <color name="border_default">#DCE3DD</color>
+    <color name="brand_pressed">#066B4C</color>
+    <color name="brand_subtle">#E3F2EB</color>
+    <color name="text_on_brand">#FFFFFF</color>
+    <color name="state_warning">#9C6500</color>
+    <color name="state_danger">#B42318</color>
+    <color name="state_danger_subtle">#FDECEA</color>
+    <color name="chart_speed">#087F5B</color>
+    <color name="chart_battery">#4263A6</color>
+    <color name="chart_grid">#E5EAE5</color>
+
+    <dimen name="space_1">4dp</dimen>
+    <dimen name="space_2">8dp</dimen>
+    <dimen name="space_3">12dp</dimen>
+    <dimen name="space_4">16dp</dimen>
+    <dimen name="space_5">20dp</dimen>
+    <dimen name="space_6">24dp</dimen>
+    <dimen name="radius_control">12dp</dimen>
+    <dimen name="radius_card">16dp</dimen>
+    <dimen name="touch_target_min">48dp</dimen>
+    <dimen name="button_standard_height">52dp</dimen>
+</resources>
