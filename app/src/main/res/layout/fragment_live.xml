@@ -12,35 +12,7 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content">
 
-    <LinearLayout
-        android:orientation="horizontal"
-        android:gravity="center_vertical"
-        android:background="@drawable/bg_card"
-        android:paddingStart="@dimen/space_4"
-        android:paddingEnd="@dimen/space_4"
-        android:paddingTop="@dimen/space_3"
-        android:paddingBottom="@dimen/space_3"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content">
-        <View android:id="@+id/tvStatusDot" android:background="@drawable/bg_status_dot"
-            android:layout_width="8dp" android:layout_height="8dp" />
-        <TextView
-            android:id="@+id/tvStatus"
-            android:text="@string/status_disconnected"
-            android:textAppearance="@style/TextAppearance.C2Monitor.Status"
-            android:layout_marginStart="@dimen/space_2"
-            android:layout_weight="1"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content" />
-        <TextView
-            android:id="@+id/tvBattery"
-            android:textAppearance="@style/TextAppearance.C2Monitor.Label"
-            android:gravity="end" android:visibility="invisible"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content" />
-    </LinearLayout>
-
-    <!-- 没有骑行数据时整块淡出，只留状态卡、空态提示和操作按钮。
+    <!-- 没有骑行数据时整块淡出，只留动画和操作按钮。
          默认 GONE：首帧就按空态呈现，不会先闪一下 0.0 / 00:00:00。 -->
     <LinearLayout android:id="@+id/liveData" android:orientation="vertical"
         android:visibility="gone"
@@ -75,7 +47,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content">
             <LinearLayout android:orientation="vertical" android:background="@drawable/bg_card"
-                android:paddingStart="@dimen/space_4" android:paddingEnd="@dimen/space_4"
+                android:paddingStart="@dimen/space_3" android:paddingEnd="@dimen/space_3"
                 android:paddingTop="@dimen/space_3" android:paddingBottom="@dimen/space_3"
                 android:layout_weight="1" android:layout_width="0dp" android:layout_height="wrap_content">
                 <TextView android:text="@string/trip_label" android:textAppearance="@style/TextAppearance.C2Monitor.Caption"
@@ -85,15 +57,27 @@
                     android:layout_marginTop="@dimen/space_1"
                     android:layout_width="match_parent" android:layout_height="wrap_content" />
             </LinearLayout>
-            <View android:layout_width="@dimen/space_3" android:layout_height="1dp" />
+            <View android:layout_width="@dimen/space_2" android:layout_height="1dp" />
             <LinearLayout android:orientation="vertical" android:background="@drawable/bg_card"
-                android:paddingStart="@dimen/space_4" android:paddingEnd="@dimen/space_4"
+                android:paddingStart="@dimen/space_3" android:paddingEnd="@dimen/space_3"
                 android:paddingTop="@dimen/space_3" android:paddingBottom="@dimen/space_3"
                 android:layout_weight="1" android:layout_width="0dp" android:layout_height="wrap_content">
                 <TextView android:text="@string/time_label" android:textAppearance="@style/TextAppearance.C2Monitor.Caption"
                     android:maxLines="1" android:layout_width="wrap_content" android:layout_height="wrap_content" />
                 <TextView android:id="@+id/tvTime" android:text="@string/placeholder_time"
                     android:textAppearance="@style/TextAppearance.C2Monitor.MetricValue"
+                    android:layout_marginTop="@dimen/space_1"
+                    android:layout_width="match_parent" android:layout_height="wrap_content" />
+            </LinearLayout>
+            <View android:layout_width="@dimen/space_2" android:layout_height="1dp" />
+            <LinearLayout android:orientation="vertical" android:background="@drawable/bg_card"
+                android:paddingStart="@dimen/space_3" android:paddingEnd="@dimen/space_3"
+                android:paddingTop="@dimen/space_3" android:paddingBottom="@dimen/space_3"
+                android:layout_weight="1" android:layout_width="0dp" android:layout_height="wrap_content">
+                <TextView android:text="@string/label_battery" android:textAppearance="@style/TextAppearance.C2Monitor.Caption"
+                    android:maxLines="1" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+                <TextView android:id="@+id/tvBattery" android:textAppearance="@style/TextAppearance.C2Monitor.MetricValue"
+                    android:visibility="invisible"
                     android:layout_marginTop="@dimen/space_1"
                     android:layout_width="match_parent" android:layout_height="wrap_content" />
             </LinearLayout>
@@ -116,10 +100,10 @@
         android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
         android:baselineAligned="false">
         <com.example.c2monitor.ui.ScanIndicatorView android:id="@+id/scanIndicator"
-            android:layout_width="216dp" android:layout_height="216dp" />
-        <TextView android:text="@string/live_idle_hint"
+            android:layout_width="280dp" android:layout_height="280dp" />
+        <TextView android:id="@+id/tvStatus" android:text="@string/st_scanning"
             android:textAppearance="@style/TextAppearance.C2Monitor.BodyCompact"
-            android:gravity="center" android:layout_marginTop="@dimen/space_4"
+            android:gravity="center" android:layout_marginTop="@dimen/space_3"
             android:layout_width="match_parent" android:layout_height="wrap_content" />
         <Button android:id="@+id/btnDebugSim" android:text="@string/btn_debug_sim"
             style="@style/Widget.C2Monitor.Button.Text"

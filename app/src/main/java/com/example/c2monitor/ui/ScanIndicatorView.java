@@ -12,11 +12,18 @@ import android.view.animation.LinearInterpolator;
 import com.example.c2monitor.R;
 
 /**
- * 首页等待连接的小动画：中心自行车图标，外圈两道波纹向外扩散淡出。
- * 仅在扫描/连接/重连等过渡态运行时才动；连上时波纹向内收束一次再停。
+ * 首页连接状态动画：中心的自行车图标 + 外圈波纹。
+ * 粗状态完全由动画表达，不再依赖文字：
+ * - SCANNING：两道波纹向外扩散（找车）
+ * - CONNECTING：波纹扩散加快、图标呼吸加快（连接中）
+ * - CONNECTED：波纹向内收束一次后静止、图标常亮（已连上）
+ * - IDLE：静止（无骑行数据且未在连接）
  */
 public class ScanIndicatorView extends View {
-    private static final float PERIOD_MS = 2400f;   // 一圈波纹从中心到边缘的周期
+    public enum Phase { IDLE, SCANNING, CONNECTING, CONNECTED }
+
+    private static final float PERIOD_MS = 2400f;   // SCANNING 一圈波纹周期
+    private static final float CONNECT_PERIOD_MS = 1200f; // CONNECTING 加速
     private static final float RING_OFFSET = 0.5f;  // 第二道波纹的相位差
 
     private final Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -26,7 +33,7 @@ public class ScanIndicatorView extends View {
     private ValueAnimator collapseAnim;
     private float progress;      // 0..1 循环相位
     private float iconPulse;     // 图标呼吸 0..1
-    private boolean scanning;
+    private Phase phase = Phase.IDLE;
     private boolean collapsing;  // 连上时的收束
     private float collapse;      // 1 → 0
     private int brandColor, ringColor;
@@ -45,31 +52,38 @@ public class ScanIndicatorView extends View {
 
     private float dp(float v) { return v * getResources().getDisplayMetrics().density; }
 
-    /** 过渡态运行，其余状态静止。 */
-    public void setScanning(boolean scanning) {
-        if (this.scanning == scanning) {
-            // 状态没变也要保证“该动的时候真的在动”：切 Tab 回来、
-            // 或视图重新可见时动画可能已被 detach 停掉。
-            if (scanning && anim == null && isShown()) startAnim();
+    /** 由界面按服务状态映射后调用；同一状态重复调用不重启动画。 */
+    public void setPhase(Phase next) {
+        if (phase == next) {
+            if (isRunning() && anim == null && isShown()) startAnim();
             return;
         }
-        this.scanning = scanning;
-        if (scanning) {
+        Phase prev = phase;
+        phase = next;
+        if (isRunning()) {
             collapsing = false;
-            collapse = 1f;
+            collapse = 0f;
             startAnim();
         } else {
             stopAnim();
-            // 从扫描切到已连接：收束一次作为“找到车”的反馈。
-            if (collapse > 0f) startCollapse();
+            // 从活动态切到 CONNECTED：收束一次作为“找到车”的反馈。
+            if (isRunningPhase(prev)) startCollapse();
         }
         invalidate();
     }
 
+    /** 兼容旧调用：仅用于门禁与渐进迁移，实际状态由 setPhase 驱动。 */
+    public void setScanning(boolean scanning) {
+        setPhase(scanning ? Phase.SCANNING : Phase.IDLE);
+    }
+
+    private boolean isRunning() { return phase == Phase.SCANNING || phase == Phase.CONNECTING; }
+    private boolean isRunningPhase(Phase p) { return p == Phase.SCANNING || p == Phase.CONNECTING; }
+
     private void startAnim() {
         if (anim != null) anim.cancel();
         anim = ValueAnimator.ofFloat(0f, 1f);
-        anim.setDuration((long) PERIOD_MS);
+        anim.setDuration((long) (phase == Phase.CONNECTING ? CONNECT_PERIOD_MS : PERIOD_MS));
         anim.setRepeatCount(ValueAnimator.INFINITE);
         anim.setInterpolator(new LinearInterpolator());
         anim.addUpdateListener(a -> {
@@ -100,25 +114,25 @@ public class ScanIndicatorView extends View {
         super.onDetachedFromWindow();
     }
 
-    /** 切 Tab 回来时视图重新挂载，若仍处于过渡态则恢复动画。 */
+    /** 切 Tab 回来时视图重新挂载，若仍为活动态则恢复动画。 */
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
-        if (scanning && anim == null) startAnim();
+        if (isRunning() && anim == null) startAnim();
     }
 
     /** 页面不可见（切 Tab、按 Home）时停掉无限动画，回来再恢复。 */
     @Override
     protected void onVisibilityChanged(View changedView, int visibility) {
         super.onVisibilityChanged(changedView, visibility);
-        if (visibility == VISIBLE && scanning && anim == null && isShown()) startAnim();
+        if (visibility == VISIBLE && isRunning() && anim == null && isShown()) startAnim();
         else if (visibility != VISIBLE) stopAnim();
     }
 
     @Override
     protected void onWindowVisibilityChanged(int visibility) {
         super.onWindowVisibilityChanged(visibility);
-        if (visibility == VISIBLE && scanning && anim == null && isShown()) startAnim();
+        if (visibility == VISIBLE && isRunning() && anim == null && isShown()) startAnim();
         else if (visibility != VISIBLE) stopAnim();
     }
 
@@ -128,17 +142,18 @@ public class ScanIndicatorView extends View {
         float cx = getWidth() / 2f, cy = getHeight() / 2f;
         float maxR = Math.min(cx, cy) - dp(2);
 
-        if (scanning) drawRings(canvas, cx, cy, maxR, 1f);
+        if (isRunning()) drawRings(canvas, cx, cy, maxR, 1f);
         else if (collapse > 0f) drawRings(canvas, cx, cy, maxR, collapse);
 
-        // 图标轻微呼吸；收束时轻微放大再回到原尺寸。
-        float scale = 1f + 0.03f * iconPulse;
-        if (!scanning && collapse > 0f) scale = 1f + 0.06f * (1f - collapse);
-        // 图标约占视图 42%，留出波纹扩散空间，比例不至于头重脚轻。
+        // 活动态图标呼吸；CONNECTING 呼吸更快；收束时轻微放大再回到原尺寸。
+        float speed = phase == Phase.CONNECTING ? 2f : 1f;
+        float pulse = (float) (0.5 + 0.5 * Math.sin(progress * Math.PI * 2 * speed));
+        float scale = 1f + 0.03f * pulse;
+        if (!isRunning() && collapse > 0f) scale = 1f + 0.06f * (1f - collapse);
         int size = (int) (Math.min(getWidth(), getHeight()) * 0.42f * scale);
         int left = (int) (cx - size / 2f), top = (int) (cy - size / 2f);
         bicycle.setBounds(left, top, left + size, top + size);
-        bicycle.setAlpha((int) (255 * (0.75f + 0.25f * (scanning ? iconPulse : 1f))));
+        bicycle.setAlpha((int) (255 * (0.75f + 0.25f * (isRunning() ? pulse : 1f))));
         bicycle.draw(canvas);
     }
 
@@ -147,7 +162,7 @@ public class ScanIndicatorView extends View {
         for (int i = 0; i < 2; i++) {
             float p = (progress + i * RING_OFFSET) % 1f;
             // 收束：collapse 1→0 时半径由外向内收缩，两道波纹保留相位差。
-            if (!scanning) p = Math.max(0f, Math.min(1f, collapse - i * RING_OFFSET));
+            if (!isRunning()) p = Math.max(0f, Math.min(1f, collapse - i * RING_OFFSET));
             float r = Math.min(getWidth(), getHeight()) * 0.24f + (maxR - Math.min(getWidth(), getHeight()) * 0.24f) * p;
             int alpha = (int) (90 * (1f - p) * strength);
             if (alpha <= 0) continue;

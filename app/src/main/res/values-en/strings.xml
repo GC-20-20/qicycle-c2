@@ -22,7 +22,9 @@
     <string name="btn_record_resume">Resume recording</string>
     <string name="speed_placeholder_value">--</string>
     <string name="unit_kmh">km/h</string>
+    <string name="label_battery">Battery</string>
     <string name="battery_pct">Battery %1$d%%</string>
+    <string name="battery_value">%1$d%%</string>
     <string name="placeholder_trip">0.00 km</string>
     <string name="placeholder_time">00:00:00</string>
     <string name="extra_initial">Raw pulse: --  |  Avg speed: -- km/h</string>
@@ -138,6 +140,7 @@
     <string name="st_no_vehicle_retry">No bike found, retrying in 15 s</string>
     <string name="st_reconnecting_short">Reconnecting</string>
     <string name="st_reconnecting">Reconnecting (attempt %1$d)…</string>
+    <string name="st_reconnecting_direct">Reconnecting to the bound bike…</string>
     <string name="st_rescan">Rescanning for bike…</string>
     <string name="st_connecting">Connecting…</string>
     <string name="st_connected_discover">Connected, discovering services…</string>

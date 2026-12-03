@@ -498,7 +498,8 @@ public class RideRecorderService extends Service {
             }
             if (targetAddress != null && reconnectAttempts < 3) {
                 reconnectAttempts++;
-                emitStatus(lstr(R.string.st_reconnecting, reconnectAttempts));
+                // 直连记忆中的 MAC，不依赖本次扫描命中：单独文案避免“没扫到车却在连接中”的矛盾感。
+                emitStatus(lstr(R.string.st_reconnecting_direct));
                 try { connect(a.getRemoteDevice(targetAddress)); }
                 catch (Exception e) {
                     emitLog(lstr(R.string.log_reconnect_failed, e.getMessage()));

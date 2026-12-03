@@ -2,7 +2,6 @@ package com.example.c2monitor;
 
 import android.Manifest;
 import android.annotation.SuppressLint;
-import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.content.BroadcastReceiver;
 import android.content.Context;
@@ -38,11 +37,7 @@ public class MainActivity extends Activity {
 
     private FrameLayout tabContainer;
     private View liveView, historyView, statsView;
-    private TextView tvStatus;
-    private View tvStatusDot;
-    private boolean statusBusy;
-    private ValueAnimator statusPulse;
-    private TextView tvBattery, tvSpeedValue, tvSpeedUnit, tvTrip, tvTime, tvExtra, tvGps, tvHistoryEmpty, tvStatsEmpty;
+    private TextView tvStatus, tvBattery, tvSpeedValue, tvSpeedUnit, tvTrip, tvTime, tvExtra, tvGps, tvHistoryEmpty, tvStatsEmpty;
     private Button btnRecord, btnDebugStop, btnDebugSim, btnDemoRide;
     private View liveData, liveIdle, liveActions;
     private com.example.c2monitor.ui.ScanIndicatorView scanIndicator;
@@ -88,10 +83,9 @@ public class MainActivity extends Activity {
                     // 模拟期间保留模拟状态，避免真实服务的“未连接”把画面切回去。
                     if (debugSimulating) break;
                     String statusText = intent.getStringExtra(RideRecorderService.EXTRA_STATUS);
-                    tvStatus.setText(statusText);
-                    boolean transientState = isTransientStatus(statusText);
-                    setStatusBusy(transientState);
-                    if (scanIndicator != null) scanIndicator.setScanning(transientState);
+                    // 动画表达粗状态，动画下方保留一行具体状态文字。
+                    if (tvStatus != null) tvStatus.setText(statusText);
+                    if (scanIndicator != null) scanIndicator.setPhase(phaseForStatus(statusText));
                     break;
                 case "log":
                     // 实时页不再展示 BLE 原始日志
@@ -125,7 +119,7 @@ public class MainActivity extends Activity {
                     if (battery >= 0) {
                         // 没有读数时整块留空，不显示 "--"；拿到首个有效值后淡入，
                         // 之后持续显示，短暂断连也不会闪没。
-                        tvBattery.setText(getString(R.string.battery_pct, battery));
+                        tvBattery.setText(getString(R.string.battery_value, battery));
                         if (tvBattery.getVisibility() != View.VISIBLE) {
                             tvBattery.setAlpha(0f);
                             tvBattery.setVisibility(View.VISIBLE);
@@ -273,10 +267,9 @@ public class MainActivity extends Activity {
         });
 
         tvStatus = liveView.findViewById(R.id.tvStatus);
-        tvStatusDot = liveView.findViewById(R.id.tvStatusDot);
         tvBattery = liveView.findViewById(R.id.tvBattery);
         tvBattery.setMinWidth((int) Math.ceil(tvBattery.getPaint().measureText(
-                getString(R.string.battery_pct, 100))));
+                getString(R.string.battery_value, 100))));
         tvSpeedValue = liveView.findViewById(R.id.tvSpeedValue);
         tvSpeedUnit = liveView.findViewById(R.id.tvSpeedUnit);
         // 数值按最宽值预留宽度（等宽数字），单位紧贴数字；窄屏或大字号时由 fitSpeedText 收敛字号。
@@ -375,7 +368,6 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         fallbackTimer.removeCallbacks(fallbackTick);
-        stopStatusPulse();
         if (debugSimRunnable != null) mainHandler.removeCallbacks(debugSimRunnable);
         unregisterReceiver(telemetry);
         dismissBindDialog(); // 离开页面时关闭候选对话框，避免窗口泄漏；回来时 QUERY_STATE 会重新触发
@@ -385,7 +377,6 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         fallbackTimer.removeCallbacks(fallbackTick);
-        stopStatusPulse();
         debugSimulating = false;
         if (debugSimRunnable != null) mainHandler.removeCallbacks(debugSimRunnable);
         super.onDestroy();
@@ -441,12 +432,8 @@ public class MainActivity extends Activity {
         scanIndicator.setScanning(false);
         if (debugSimRunnable != null) mainHandler.removeCallbacks(debugSimRunnable);
         btnDebugStop.setVisibility(View.GONE);
-        // 真实设备可能已连接/记录：恢复成真实状态，而不是一律显示“未连接”。
-        // 文案与圆点用同一个判据，避免“已连接 + 灰点”这种自相矛盾的组合。
-        boolean live = recording || deviceConnected;
-        tvStatus.setText(live ? R.string.status_connected : R.string.status_disconnected);
-        tvStatusDot.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
-                getColorCompat(live ? R.color.brand_primary : R.color.text_disabled)));
+        // 模拟停止后恢复真实画面：文字与电量都要回到真实状态。
+        tvStatus.setText(deviceConnected ? R.string.status_connected : R.string.status_disconnected);
         if (!deviceConnected) tvBattery.setVisibility(View.INVISIBLE);
         // 让服务重新广播一次真实状态，覆盖模拟期间被屏蔽的更新。
         if (hasPerms()) startServiceAction(RideRecorderService.ACTION_QUERY_STATE);
@@ -498,11 +485,10 @@ public class MainActivity extends Activity {
         debugSimulating = true;
         scanIndicator.setScanning(true);
         btnDebugStop.setVisibility(View.VISIBLE);
-        // 模拟时状态卡也切到“已连接”的视觉，避免数据区和“未连接”并存。
+        // 模拟时动画与文字都切到已连接，避免动画和数据区状态矛盾。
         tvStatus.setText(R.string.debug_sim_status);
-        setStatusBusy(false);
-        tvStatusDot.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
-                getColorCompat(R.color.brand_primary)));
+        if (scanIndicator != null) scanIndicator.setPhase(
+                com.example.c2monitor.ui.ScanIndicatorView.Phase.CONNECTED);
         refreshLiveData();
         debugSimTick = 0;
         debugSimRunnable = () -> {
@@ -515,7 +501,7 @@ public class MainActivity extends Activity {
             tvTrip.setText(String.format(Locale.US, "%.2f km", debugSimKm));
             tvTime.setText(com.example.c2monitor.ui.RideViewData.formatDuration(debugSimTick * 1000L));
             int bat = Math.max(5, 86 - debugSimTick / 90);
-            tvBattery.setText(getString(R.string.battery_pct, bat));
+            tvBattery.setText(getString(R.string.battery_value, bat));
             if (tvBattery.getVisibility() != View.VISIBLE) {
                 tvBattery.setAlpha(0f);
                 tvBattery.setVisibility(View.VISIBLE);
@@ -532,42 +518,28 @@ public class MainActivity extends Activity {
     }
 
     /**
-     * 连接中/扫描中/重连中这类过渡状态让状态点轻微呼吸，
-     * 已连接、记录中保持常亮，避免骑行中一直闪动分散注意力。
+     * 把服务状态文案映射为动画粗状态。首页不显示状态文字，全部靠动画表达：
+     * 扫描/重连 → 扩散；连接中 → 加速扩散；监控中 → 收束后静止。
      */
-    private void setStatusBusy(boolean busy) {
-        if (busy == statusBusy) return;
-        statusBusy = busy;
-        if (statusPulse != null) { statusPulse.cancel(); statusPulse = null; }
-        tvStatusDot.setAlpha(1f);
-        if (!busy) return;
-        // 最低只淡到 0.55：0.35 时品牌绿在白卡上对比不足 2:1，户外几乎看不见；
-        // 0.55 仍能看出呼吸，同时保住状态点作为唯一常驻连接提示的可辨识度。
-        statusPulse = ValueAnimator.ofFloat(1f, 0.55f, 1f);
-        statusPulse.setDuration(1300);
-        statusPulse.setRepeatCount(ValueAnimator.INFINITE);
-        statusPulse.setInterpolator(new android.view.animation.AccelerateDecelerateInterpolator());
-        statusPulse.addUpdateListener(a -> tvStatusDot.setAlpha((float) a.getAnimatedValue()));
-        statusPulse.start();
-    }
-
-    private void stopStatusPulse() {
-        if (statusPulse != null) { statusPulse.cancel(); statusPulse = null; }
-        tvStatusDot.setAlpha(1f);
-        // 必须清标志：否则回前台后新的过渡态会因 busy == statusBusy 直接返回，
-        // 圆点再也不呼吸（QUERY_STATE 不重发 STATUS，没人能纠正）。
-        statusBusy = false;
-    }
-
-    /** 过渡态判定只看已有文案，避免为状态机新增事件通道。 */
-    private boolean isTransientStatus(String text) {
-        if (text == null) return false;
-        return text.equals(getString(R.string.st_connecting))
-                || text.equals(getString(R.string.st_scanning))
+    private com.example.c2monitor.ui.ScanIndicatorView.Phase phaseForStatus(String text) {
+        if (text == null) return com.example.c2monitor.ui.ScanIndicatorView.Phase.IDLE;
+        if (text.equals(getString(R.string.st_monitoring))
+                || text.equals(getString(R.string.status_connected))) {
+            return com.example.c2monitor.ui.ScanIndicatorView.Phase.CONNECTED;
+        }
+        if (text.equals(getString(R.string.st_connecting))
+                || text.equals(getString(R.string.st_connected_discover))
+                || text.equals(getString(R.string.st_reconnecting_direct))
+                || text.startsWith(getString(R.string.st_reconnecting_short))) {
+            return com.example.c2monitor.ui.ScanIndicatorView.Phase.CONNECTING;
+        }
+        if (text.equals(getString(R.string.st_scanning))
                 || text.equals(getString(R.string.st_bind_scanning))
                 || text.equals(getString(R.string.st_rescan))
-                || text.equals(getString(R.string.st_disconnected))
-                || text.startsWith(getString(R.string.st_reconnecting_short));
+                || text.equals(getString(R.string.st_no_vehicle_retry))) {
+            return com.example.c2monitor.ui.ScanIndicatorView.Phase.SCANNING;
+        }
+        return com.example.c2monitor.ui.ScanIndicatorView.Phase.IDLE;
     }
 
     /** 实时速度允许的字号阶梯：72 → 64 → 56 sp，与设计规范登记的一致，不再往下缩。 */
@@ -632,11 +604,6 @@ public class MainActivity extends Activity {
             pulse.setInterpolator(new android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f));
             btnRecord.startAnimation(pulse);
         }
-        int dotColor;
-        if (recording && !paused) dotColor = R.color.state_recording;
-        else if (recording && paused) dotColor = R.color.state_warning;
-        else dotColor = deviceConnected ? R.color.brand_primary : R.color.text_disabled;
-        tvStatusDot.setBackgroundTintList(android.content.res.ColorStateList.valueOf(getColorCompat(dotColor)));
     }
 
     private void refreshHistory() {

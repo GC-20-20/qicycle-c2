@@ -140,11 +140,11 @@ public class DesignSystemV12Check {
                         && main.contains("debugSimulating) break;"),
                 "debug simulation can be stopped and shields the live status from service broadcasts");
         String scanView = src("app/src/main/java/com/example/c2monitor/ui/ScanIndicatorView.java");
-        check(live.contains("scanIndicator") && body(main, "public void onReceive(").contains("scanIndicator.setScanning(transientState)")
+        check(live.contains("scanIndicator") && body(main, "public void onReceive(").contains("scanIndicator.setPhase(phaseForStatus(statusText))")
                         && scanView.contains("protected void onVisibilityChanged")
                         && scanView.contains("protected void onWindowVisibilityChanged")
                         && body(scanView, "protected void onDetachedFromWindow()").contains("stopAnim()"),
-                "scan indicator follows transient states and stops when hidden or detached");
+                "scan indicator follows mapped animation phases and stops when hidden or detached");
         check(!live.contains("<Space") && live.contains("android:layout_height=\"0dp\" android:layout_weight=\"1\""),
                 "idle block owns the remaining height instead of sharing it with a spacer");
         check(src("app/src/main/AndroidManifest.xml").contains("android:icon=\"@mipmap/ic_launcher\"")
@@ -203,14 +203,11 @@ public class DesignSystemV12Check {
                         && body(main, "private void startDebugSimulation()").contains("tvTime.setText")
                         && body(main, "private void refreshHistory()").contains("tvTime.setText(time)"),
                 "elapsed time is written by frames, the guarded fallback tick and the debug sim; history time is separate");
-        check(body(main, "private void setStatusBusy(boolean busy)").contains("ValueAnimator.INFINITE")
-                        && body(main, "protected void onPause()").contains("stopStatusPulse()")
-                        && body(main, "protected void onDestroy()").contains("stopStatusPulse()")
-                        && body(main, "private void stopStatusPulse()").contains("statusPulse.cancel()"),
-                "transient status pulses continuously and is cancelled on pause/destroy");
-        check(body(main, "private void stopStatusPulse()").contains("statusBusy = false")
-                        && body(main, "private boolean isTransientStatus(String text)").contains("st_bind_scanning"),
-                "pulse resumes after resume and first-run bind scan counts as transient");
+        check(body(main, "private com.example.c2monitor.ui.ScanIndicatorView.Phase phaseForStatus(String text)")
+                        .contains("Phase.SCANNING") && body(main, "private com.example.c2monitor.ui.ScanIndicatorView.Phase phaseForStatus(String text)")
+                        .contains("Phase.CONNECTING") && body(main, "private com.example.c2monitor.ui.ScanIndicatorView.Phase phaseForStatus(String text)")
+                        .contains("Phase.CONNECTED"),
+                "service status text maps to the four animation phases");
         String tick = body(main, "private final Runnable fallbackTick");
         check(body(main, "protected void onResume()").contains("fallbackTimer.post(fallbackTick)")
                         && body(main, "protected void onPause()").contains("fallbackTimer.removeCallbacks(fallbackTick)")
@@ -261,18 +258,14 @@ public class DesignSystemV12Check {
                 "no API 24-only Double.isFinite call on the minSdk 23 restore path");
         check(summary.contains("R.id.summaryContent") && summary.contains("setVisibility(View.GONE)"), "missing ride hides all data content");
         check(src("app/src/main/res/layout/activity_settings.xml").contains("Widget.C2Monitor.Button.Segmented"), "settings uses shared component style");
-        check(live.contains("tvStatusDot") && live.contains("@drawable/bg_status_dot")
-                        && main.contains("tvStatusDot.setBackgroundTintList"),
-                "live status dot is round and follows recording state by tint");
-        check(main.contains("setStatusBusy(") && main.contains("isTransientStatus("),
-                "only transient connection states pulse the status dot");
-        check(zh.contains("status_disconnected\">未连接") && !zh.contains("状态："),
-                "status copy drops the redundant 状态 prefix");
-        check(zh.contains("battery_pct\">电量 %1$d%%"),
-                "battery is a single line with its label");
-        check(!zh.contains("placeholder_battery") && live.contains("tvBattery")
-                        && live.contains("visibility=\"invisible\""),
-                "battery stays hidden until a reading arrives instead of showing a dash");
+        check(!live.contains("tvStatusDot") && !live.contains("@drawable/bg_status_dot")
+                        && main.contains("tvStatus.setText(statusText)"),
+                "status text stays under the animation without a separate status-card chip");
+        check(live.contains("label_battery") && live.contains("tvBattery")
+                        && live.contains("android:visibility=\"invisible\""),
+                "battery is a metric card that stays hidden until a reading arrives");
+        check(zh.contains("battery_value\">%1$d%%") && zh.contains("label_battery\">电量"),
+                "battery card uses a plain value under a label");
         check(style(res + "ui_components.xml", "Widget.C2Monitor.Root", "fitsSystemWindows")
                 && style("app/src/main/res/values-v30/ui_components.xml", "Widget.C2Monitor.Root", "fitsSystemWindows"), "insets do not apply twice on API 30+");
         System.out.println("ALL PASS");

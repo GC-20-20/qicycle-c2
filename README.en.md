@@ -87,7 +87,7 @@ In Settings, choose **Back up all data**, select the contents and pick a save lo
 
 ## Regression checks
 
-`app/src/java_check/` contains 54 plain-Java assertion checks (no JUnit). Compile and run them; each should print `ALL PASS`:
+`app/src/java_check/` contains 55 plain-Java assertion checks (no JUnit). Compile and run them; each should print `ALL PASS`:
 
 ```bash
 javac -encoding UTF-8 -cp app/build/intermediates/javac/debug/compileDebugJavaWithJavac/classes \
