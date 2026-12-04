@@ -46,9 +46,13 @@ public final class BackupManager {
     public String getLastMessage() { return lastMessage; }
     private volatile String lastMessage = "";
 
-    private void begin(String nextPhase) {
+    private void begin(String nextPhase) { begin(nextPhase, null); }
+
+    private void begin(String nextPhase, BackupModels.BackupSummary keep) {
         phase = nextPhase; busy = true;
-        if (retained != null) { discard(retained); retained = null; }
+        // 确认导入时沿用已校验的快照，仅清理被其他任务替换的快照。
+        if (retained != null && retained != keep) discard(retained);
+        retained = keep;
         lastMessage = "";
     }
     private void idle() { phase = "idle"; busy = false; }
@@ -95,15 +99,13 @@ public final class BackupManager {
 
     public void mergeData(BackupModels.BackupSummary summary, BackupModels.ImportDecisions decisions) {
         if (busy) return;
-        begin("merge");
-        retained = summary;
+        begin("merge", summary);
         executor.execute(() -> {
-            com.example.c2monitor.data.RideRepository repo =
-                    new com.example.c2monitor.data.RideRepository(context);
-            android.database.sqlite.SQLiteDatabase db = repo.snapshotSource();
             BackupModels.ImportResult result = null;
             boolean committed = false;
-            try {
+            try (com.example.c2monitor.data.RideRepository repo =
+                    new com.example.c2monitor.data.RideRepository(context)) {
+                android.database.sqlite.SQLiteDatabase db = repo.snapshotSource();
                 progress(lstr(com.example.c2monitor.R.string.backup_merging));
                 synchronized (com.example.c2monitor.data.RideRepository.WRITE_LOCK) {
                     if (com.example.c2monitor.service.RideRecorderService.isRecordingNow())
@@ -123,7 +125,7 @@ public final class BackupManager {
                 discard(summary);
                 if (committed) {
                     String message = lstr(com.example.c2monitor.R.string.backup_settings_partial);
-                    main.post(() -> { idle(); lastMessage = message; Callback cb = callback; if (cb != null) cb.onFailure(message); });
+                    main.post(() -> { idle(); retained = null; lastMessage = message; Callback cb = callback; if (cb != null) cb.onFailure(message); });
                 } else finishFailure(e);
             }
         });
@@ -141,7 +143,10 @@ public final class BackupManager {
             applied++;
         }
         if (decisions.useBackupAutoRecord && settings.autoRecord != null) {
-            new com.example.c2monitor.data.RideRepository(context).setAutoRecordEnabled(settings.autoRecord);
+            try (com.example.c2monitor.data.RideRepository repo =
+                    new com.example.c2monitor.data.RideRepository(context)) {
+                repo.setAutoRecordEnabled(settings.autoRecord);
+            }
             applied++;
         }
         return applied;

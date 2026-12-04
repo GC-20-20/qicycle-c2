@@ -232,7 +232,7 @@ public class DesignSystemV12Check {
                 "launcher label comes from resources");
         check(!src("app/src/main/res/layout/activity_main.xml").contains("selectableItemBackgroundBorderless"),
                 "icon buttons keep the shared focused/pressed background");
-        check(chart.contains("reveal * (n + 4) - i") && chart.contains("label.setAlpha("),
+        check(chart.contains("reveal * (n + 4) - i") && chart.contains("barDate.setAlpha("),
                 "stats bars grow one by one with their labels fading in");
         check(motion.contains("motion_reveal_bars") && chart.contains("playReveal(R.integer.motion_reveal_bars)"),
                 "stats bars use their own longer reveal duration");

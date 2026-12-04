@@ -11,13 +11,17 @@ import java.util.ArrayList;
 import java.util.List;
 
 /** 骑行记录与采样点的本地 CRUD。 */
-public class RideRepository {
+public class RideRepository implements java.io.Closeable {
     /** App 内所有 Repository 写入共用；备份在此锁内复制一致性主库文件。 */
     public static final Object WRITE_LOCK = new Object();
     private final DbHelper helper;
 
     public RideRepository(Context context) {
         helper = new DbHelper(context);
+    }
+
+    @Override public void close() {
+        synchronized (WRITE_LOCK) { helper.close(); }
     }
 
     /** 统一原因归一化：只认 AUTO/MANUAL/UNKNOWN，其他值归 UNKNOWN，不猜手动。 */
@@ -91,7 +95,15 @@ public class RideRepository {
             if (batteryPct != null) v.put("battery_pct", batteryPct);
             if (pulseRaw != null) v.put("pulse_raw", pulseRaw);
             v.put("is_moving", moving ? 1 : 0);
-            db.insert("ride_samples", null, v);
+            // 样本与哈希失效一起提交，进程中断也不会留下匹配旧内容的缓存。
+            db.beginTransaction();
+            try {
+                db.insertOrThrow("ride_samples", null, v);
+                v.clear();
+                v.putNull("content_hash");
+                db.update("rides", v, "id=?", new String[]{String.valueOf(rideId)});
+                db.setTransactionSuccessful();
+            } finally { db.endTransaction(); }
         }
     }
 
@@ -126,6 +138,7 @@ public class RideRepository {
             SQLiteDatabase db = helper.getWritableDatabase();
             ContentValues v = new ContentValues();
             v.put("pause_reason", reason == null ? "NONE" : reason);
+            v.putNull("content_hash");
             db.update("rides", v, "id=?", new String[]{String.valueOf(rideId)});
         }
     }
@@ -180,12 +193,12 @@ public class RideRepository {
         }
     }
 
-    /** 后台补齐旧记录内容哈希，不阻塞服务启动。 */
+    /** 后台补齐内容哈希；未完成骑行重算，以修复旧版本遗留的过期缓存。 */
     public void ensureContentHashes() {
         synchronized (RideRepository.WRITE_LOCK) {
             SQLiteDatabase db = helper.getWritableDatabase();
             List<Long> ids = new ArrayList<>();
-            Cursor c = db.rawQuery("SELECT id FROM rides WHERE content_hash IS NULL OR content_hash=''", null);
+            Cursor c = db.rawQuery("SELECT id FROM rides WHERE content_hash IS NULL OR content_hash='' OR end_ms<=0", null);
             try { while (c.moveToNext()) ids.add(c.getLong(0)); } finally { c.close(); }
             for (Long id : ids) updateContentHash(db, id);
         }
@@ -395,7 +408,11 @@ public class RideRepository {
      * 为唯一基准，样本时间跨度不能覆盖它，否则会丢掉恢复前的空档与暂停时间。
      */
     public double[] recomputeAggregates(long id) {
-        SQLiteDatabase db = helper.getReadableDatabase();
+        return recomputeAggregates(helper.getReadableDatabase(), id);
+    }
+
+    /** 备份中的未完成骑行沿用进程恢复的采样重算口径。 */
+    public static double[] recomputeAggregates(SQLiteDatabase db, long id) {
         Cursor c = db.query("ride_samples", new String[]{"t_ms", "speed_kmh", "is_moving"},
                 "ride_id=?", new String[]{String.valueOf(id)}, null, null, "t_ms ASC");
         double distanceKm = 0, maxSpeed = 0, sum = 0;

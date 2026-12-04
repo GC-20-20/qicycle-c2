@@ -83,40 +83,43 @@ public final class BackupJson {
         private final String text;
         private int pos;
         Parser(String text) { this.text = text; }
+        private static final int MAX_DEPTH = 64;
         Object parse() throws IOException {
-            Object value = value(); whitespace();
+            Object value = value(0); whitespace();
             if (pos != text.length()) throw new IOException("trailing JSON content");
             return value;
         }
-        private Object value() throws IOException {
+        private Object value(int depth) throws IOException {
             whitespace();
             if (pos >= text.length()) throw new IOException("unexpected end");
             char c = text.charAt(pos);
-            if (c == '{') return object();
-            if (c == '[') return array();
+            if ((c == '{' || c == '[') && depth >= MAX_DEPTH)
+                throw new IOException("JSON nesting depth exceeds limit");
+            if (c == '{') return object(depth + 1);
+            if (c == '[') return array(depth + 1);
             if (c == '"') return string();
             if (text.startsWith("true", pos)) { pos += 4; return Boolean.TRUE; }
             if (text.startsWith("false", pos)) { pos += 5; return Boolean.FALSE; }
             if (text.startsWith("null", pos)) { pos += 4; return null; }
             return number();
         }
-        private Map<String, Object> object() throws IOException {
+        private Map<String, Object> object(int depth) throws IOException {
             pos++; whitespace(); Map<String, Object> out = new LinkedHashMap<>();
             if (take('}')) return out;
             do {
                 whitespace(); String key = string(); whitespace();
                 if (!take(':')) throw new IOException("expected colon");
-                if (out.put(key, value()) != null) throw new IOException("duplicate JSON key");
+                if (out.put(key, value(depth)) != null) throw new IOException("duplicate JSON key");
                 whitespace();
                 if (take('}')) return out;
                 if (!take(',')) throw new IOException("expected comma");
             } while (true);
         }
-        private List<Object> array() throws IOException {
+        private List<Object> array(int depth) throws IOException {
             pos++; whitespace(); List<Object> out = new ArrayList<>();
             if (take(']')) return out;
             do {
-                out.add(value()); whitespace();
+                out.add(value(depth)); whitespace();
                 if (take(']')) return out;
                 if (!take(',')) throw new IOException("expected comma");
             } while (true);

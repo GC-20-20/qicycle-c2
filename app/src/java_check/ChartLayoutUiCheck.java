@@ -19,16 +19,20 @@ public class ChartLayoutUiCheck {
 
         check(chart.contains("rightAxisPad(batLabel.getTextSize())"), "dual chart uses measured right pad");
         check(chart.contains("drawHorizontalBars"), "chart draws horizontal bars");
-        check(chart.contains("dateLabelStep(n)"), "horizontal chart spaces date labels by density");
-        check(chart.contains("timeLabels.get(i)") && chart.contains("barTrack") && chart.contains("drawRoundRect")
-                        && chart.contains("label.setTextAlign(Paint.Align.RIGHT)"),
-                "bars have a track, rounded ends, and right-aligned date/value columns");
-        check(main.contains("aggregateByMonth(chronological.size())")
-                        && main.contains("stats_chart_title_month"),
+        check(!chart.contains("dateLabelStep(n)") && chart.contains("layout.rowHeight"),
+                "timeline rows grow instead of hiding date labels");
+        check(chart.contains("timeLabels.get(i)") && chart.contains("barDetailAt(i)")
+                        && chart.contains("barTrack") && chart.contains("drawRoundRect")
+                        && chart.contains("valueLabel.setTextAlign(Paint.Align.RIGHT)"),
+                "each row has date, metadata, proportional track and aligned distance");
+        check(main.contains("aggregateByMonth(rides.size())") && main.contains("stats_chart_title_month"),
                 "large data sets switch to monthly aggregation with a matching title");
-        check(main.contains("setHorizontalBars(values, labels)"), "stats supplies date labels");
-        check(main.contains("new java.text.SimpleDateFormat(\"MM-dd\""), "labels use MM-dd dates");
-        check(stats.contains("280dp"), "stats chart tall enough for horizontal bars");
+        check(main.contains("setHorizontalBars(values, labels, details)") && main.contains("StatsTimeline.build"),
+                "stats supplies ordered date and time metadata from the timeline model");
+        check(chart.contains("layout.stackValues") && chart.contains("requestLayout()"),
+                "narrow layouts move values to another line and remeasure");
+        check(!stats.contains("280dp") && stats.contains("tvStatsOrder"),
+                "timeline uses content height and explains newest-first ordering");
         System.out.println("ALL PASS");
     }
 }

@@ -12,6 +12,7 @@ android {
         targetSdk = 34
         versionCode = 1
         versionName = "1.0-beta"
+        testInstrumentationRunner = "com.example.c2monitor.backup.BackupRegressionInstrumentation"
     }
 
     buildTypes {

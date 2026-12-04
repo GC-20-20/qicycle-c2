@@ -67,6 +67,9 @@
     <string name="stats_best_fmt">%.2f km</string>
     <string name="stats_chart_title_ride">Distance per ride</string>
     <string name="stats_chart_title_month">Distance per month</string>
+    <string name="stats_order_ride">Latest first · Ordered by ride start</string>
+    <string name="stats_order_month">Latest month first · Monthly totals</string>
+    <string name="stats_month_rides_fmt">Rides: %d</string>
     <string name="stats_empty">Summary appears once you have ride records.</string>
 
     <!-- Ride summary -->

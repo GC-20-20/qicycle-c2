@@ -23,6 +23,18 @@ public class ChartView extends View {
     private final Paint dot = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint barTrack = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint valueLabel = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint barDate = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint barDetail = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private List<String> barDetails, barValues;
+    private final BarsLayout barsLayout = new BarsLayout();
+    private final android.graphics.Rect barClip = new android.graphics.Rect();
+    private int barsWidth = -1;
+
+    private static final class BarsLayout {
+        int count;
+        boolean stackValues;
+        float inset, detailWidth, headerHeight, detailHeight, rowHeight;
+    }
     private final Paint batLine = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint batLabel = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint timeAxis = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -62,12 +74,14 @@ public class ChartView extends View {
         grid.setColor(getColor(R.color.chart_grid)); grid.setStrokeWidth(dp(1));
         label.setColor(getColor(R.color.text_secondary)); label.setTextSize(sp(12));
         dot.setColor(getColor(R.color.chart_speed)); dot.setStyle(Paint.Style.FILL);
-        // 柱状图：浅色轨道 + 圆角柱 + 末端亮点，避免纯色矩形显得简陋。
+        // 统计行复用语义字体：日期和里程为主，开始时间为辅。
         barTrack.setColor(getColor(R.color.chart_grid)); barTrack.setStyle(Paint.Style.FILL);
-        // 右侧数值用等宽字体：位数变化时不会让文字宽度跳动，右列始终对齐。
-        valueLabel.setColor(getColor(R.color.text_secondary));
-        valueLabel.setTextSize(sp(12));
-        valueLabel.setTypeface(Typeface.MONOSPACE);
+        applyTextAppearance(barDate, R.style.TextAppearance_C2Monitor_Label);
+        applyTextAppearance(valueLabel, R.style.TextAppearance_C2Monitor_Label);
+        applyTextAppearance(barDetail, R.style.TextAppearance_C2Monitor_Caption);
+        barDate.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        valueLabel.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        valueLabel.setFontFeatureSettings("tnum");
         valueLabel.setTextAlign(Paint.Align.RIGHT);
         batLine.setColor(getColor(R.color.chart_battery)); batLine.setStrokeWidth(dp(1.5f));
         batLine.setStyle(Paint.Style.STROKE); batLine.setStrokeCap(Paint.Cap.ROUND);
@@ -85,12 +99,80 @@ public class ChartView extends View {
     private float dp(float value) { return value * getResources().getDisplayMetrics().density; }
     private float sp(float value) { return value * getResources().getDisplayMetrics().scaledDensity; }
 
-    /** 设置曲线纵轴单位，默认 km/h；统计页可传 km。 */
-    public void setUnit(String u) { this.unit = u == null ? "" : u; invalidate(); }
+    private void applyTextAppearance(Paint paint, int appearance) {
+        android.content.res.TypedArray text = getContext().obtainStyledAttributes(appearance,
+                new int[]{android.R.attr.textSize, android.R.attr.textColor});
+        try {
+            paint.setTextSize(text.getDimension(0, sp(14)));
+            paint.setColor(text.getColor(1, getColor(R.color.text_primary)));
+        } finally { text.recycle(); }
+    }
 
-    /** 横向条形图：左侧时间标签，右侧数值，底部时间轴刻度。 */
+    /** 设置曲线纵轴单位，默认 km/h；统计页可传 km。 */
+    public void setUnit(String u) {
+        this.unit = u == null ? "" : u;
+        if (barMode) refreshBarValues();
+        invalidate();
+    }
+
     public void setHorizontalBars(List<Double> v, List<String> labels) {
-        this.values = v; this.timeLabels = labels; this.battery = null; this.sampleTimes = null; this.barMode = true; playReveal(R.integer.motion_reveal_bars);
+        setHorizontalBars(v, labels, null);
+    }
+
+    /** 每行展示日期 / 里程，再展示开始时间或骑行次数 / 比较条。 */
+    public void setHorizontalBars(List<Double> v, List<String> labels, List<String> details) {
+        this.values = v; this.timeLabels = labels; this.battery = null; this.sampleTimes = null; this.barMode = true;
+        this.barDetails = details;
+        refreshBarValues();
+        playReveal(R.integer.motion_reveal_bars);
+    }
+
+    private void refreshBarValues() {
+        barValues = new java.util.ArrayList<>();
+        StringBuilder accessible = new StringBuilder();
+        int count = values == null || timeLabels == null ? 0 : Math.min(values.size(), timeLabels.size());
+        for (int i = 0; i < count; i++) {
+            String text = String.format(Locale.US, "%.2f %s", values.get(i), unit);
+            barValues.add(text);
+            if (i > 0) accessible.append('\n');
+            accessible.append(timeLabels.get(i)).append(' ').append(barDetailAt(i)).append(' ').append(text);
+        }
+        setContentDescription(accessible.toString());
+        barsWidth = -1;
+        requestLayout();
+    }
+
+    private String barDetailAt(int index) {
+        return barDetails != null && index < barDetails.size() ? barDetails.get(index) : "";
+    }
+
+    private void measureBars(int width) {
+        BarsLayout layout = barsLayout;
+        layout.count = barValues == null ? 0 : barValues.size();
+        layout.inset = dp(16);
+        float dateWidth = 0, valueWidth = 0;
+        layout.detailWidth = 0;
+        for (int i = 0; i < layout.count; i++) {
+            dateWidth = Math.max(dateWidth, barDate.measureText(timeLabels.get(i)));
+            valueWidth = Math.max(valueWidth, valueLabel.measureText(barValues.get(i)));
+            layout.detailWidth = Math.max(layout.detailWidth, barDetail.measureText(barDetailAt(i)));
+        }
+        layout.stackValues = dateWidth + dp(12) + valueWidth > width - 2 * layout.inset;
+        float dateHeight = barDate.descent() - barDate.ascent();
+        float valueHeight = valueLabel.descent() - valueLabel.ascent();
+        layout.headerHeight = layout.stackValues ? dateHeight + dp(4) + valueHeight : Math.max(dateHeight, valueHeight);
+        layout.detailHeight = Math.max(dp(6), barDetail.descent() - barDetail.ascent());
+        layout.rowHeight = layout.headerHeight + dp(4) + layout.detailHeight + dp(16);
+        barsWidth = width;
+    }
+
+    @Override protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+        if (!barMode) { super.onMeasure(widthMeasureSpec, heightMeasureSpec); return; }
+        int width = resolveSize(Math.max(getSuggestedMinimumWidth(), (int) dp(280)), widthMeasureSpec);
+        measureBars(width);
+        int height = (int) Math.ceil(barsLayout.count == 0 ? dp(120)
+                : 2 * barsLayout.inset + barsLayout.count * barsLayout.rowHeight - dp(16));
+        setMeasuredDimension(width, resolveSize(Math.max(getSuggestedMinimumHeight(), height), heightMeasureSpec));
     }
 
     /** 双折线：左轴速度（蓝），右轴电量 0..100（绿）。 */
@@ -336,55 +418,49 @@ public class ChartView extends View {
     }
 
     private void drawHorizontalBars(Canvas canvas, int w, int h) {
-        // 三栏布局：左侧日期右对齐成一列，中间柱子，右侧数值右对齐成一列。
-        // 左右两列文字各自成一条直线，中间只留柱子，不会一边贴着柱尾一边参差不齐。
-        float dateW = 0f;
-        for (String t : timeLabels) dateW = Math.max(dateW, label.measureText(t));
-        float valueW = valueLabel.measureText("0000.0 " + unit);
-        float leftPad = Math.max(dp(48), dateW + dp(12));
-        float rightPad = valueW + dp(16);
-        float topPad = dp(12), bottomPad = dp(36);
-        float plotW = w - leftPad - rightPad;
-        float plotH = h - topPad - bottomPad;
-        if (plotW <= 0 || plotH <= 0 || values.isEmpty()) { drawEmpty(canvas, w, h); return; }
-
+        if (barsWidth != w) measureBars(w);
+        BarsLayout layout = barsLayout;
+        int n = layout.count;
+        if (n == 0) { drawEmpty(canvas, w, h); return; }
+        float right = w - layout.inset;
+        float left = layout.inset + (layout.detailWidth > 0 ? layout.detailWidth + dp(12) : 0);
+        float plotW = Math.max(0, right - left);
         double max = 1;
         for (double v : values) max = Math.max(max, v);
         double niceMax = com.example.c2monitor.domain.ChartScale.niceMax(max);
-        int n = Math.min(values.size(), timeLabels.size());
-        float slot = plotH / n;
-        float bh = Math.max(dp(6), Math.min(dp(20), slot * 0.62f));
-
-        int tick = com.example.c2monitor.domain.ChartLayout.dateLabelStep(n);
-        // 逐条错开生长：每条柱子自己从 0 长到目标长度，数值和日期随柱子淡入。
-        int savedAlpha = label.getAlpha();
-        float radius = bh / 2f;
-        Paint.Align savedAlign = label.getTextAlign();
+        float bh = dp(6);
+        // 每一行都有日期和数值；增加行高后不再抽稀或隐藏时间标签。
+        canvas.getClipBounds(barClip);
         for (int i = 0; i < n; i++) {
+            float top = layout.inset + i * layout.rowHeight;
+            if (top > barClip.bottom || top + layout.rowHeight < barClip.top) continue;
             float local = Math.max(0f, Math.min(1f, (reveal * (n + 4) - i) / 4f));
             float eased = 1f - (1f - local) * (1f - local) * (1f - local);
-            float y = topPad + i * slot + (slot - bh) / 2f;
-            double v = values.get(i);
-            // 轨道给出满量程参照，柱子叠加其上；短柱也有可见底。
-            canvas.drawRoundRect(leftPad, y, leftPad + plotW, y + bh, radius, radius, barTrack);
-            float bw = Math.max(v > 0 ? dp(2) : 0f,
-                    com.example.c2monitor.domain.ChartLayout.barWidth(v, niceMax, plotW) * eased);
-            if (bw > 0f) canvas.drawRoundRect(leftPad, y, leftPad + bw, y + bh, radius, radius, dot);
-            if (local > 0f) {
-                label.setAlpha((int) (savedAlpha * Math.min(1f, local * 1.6f)));
-                float baseline = y + bh - dp(2);
-                // 左列：日期右对齐到柱子起点前 12dp，不与柱尾相贴。
-                label.setTextAlign(Paint.Align.RIGHT);
-                if (i % tick == 0 || i == n - 1) {
-                    canvas.drawText(timeLabels.get(i), leftPad - dp(12), baseline, label);
-                }
-                // 右列：等宽字体 + 固定一位小数，右对齐成一条直线。
-                canvas.drawText(String.format(Locale.US, "%.1f %s", v, unit),
-                        w - dp(12), baseline, valueLabel);
-            }
+            int alpha = (int) (255 * Math.min(1f, local * 1.6f));
+            barDate.setAlpha(alpha); barDetail.setAlpha(alpha); valueLabel.setAlpha(alpha);
+            float dateBaseline = top - barDate.ascent();
+            float valueBaseline = layout.stackValues
+                    ? top + (barDate.descent() - barDate.ascent()) + dp(4) - valueLabel.ascent()
+                    : top - valueLabel.ascent();
+            canvas.drawText(timeLabels.get(i), layout.inset, dateBaseline, barDate);
+            canvas.drawText(barValues.get(i), right, valueBaseline, valueLabel);
+            float detailTop = top + layout.headerHeight + dp(4);
+            float detailBaseline = detailTop - barDetail.ascent();
+            canvas.drawText(barDetailAt(i), layout.inset, detailBaseline, barDetail);
+            float center = detailTop + layout.detailHeight / 2f;
+            drawBar(canvas, left, center - bh / 2, plotW, bh, barTrack);
+            float bw = com.example.c2monitor.domain.ChartLayout.barWidth(values.get(i), niceMax, plotW) * eased;
+            drawBar(canvas, left, center - bh / 2, bw, bh, dot);
         }
-        label.setTextAlign(savedAlign);
-        label.setAlpha(savedAlpha);
+        barDate.setAlpha(255); barDetail.setAlpha(255); valueLabel.setAlpha(255);
+    }
+
+    /** 相同零点、仅数据端圆角，短条也遵循真实比例。 */
+    private void drawBar(Canvas canvas, float left, float top, float width, float height, Paint paint) {
+        if (width <= 0) return;
+        float radius = Math.min(dp(4), width / 2);
+        canvas.drawRoundRect(left, top, left + width, top + height, radius, radius, paint);
+        canvas.drawRect(left, top, left + radius, top + height, paint);
     }
 
     private void drawEmpty(Canvas canvas, int w, int h) {

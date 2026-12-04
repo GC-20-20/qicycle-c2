@@ -61,13 +61,13 @@ public final class BackupArchive {
         deleteRecursively(dir);
         if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("cannot create snapshot directory");
         File snapshot = new File(dir, BackupConstants.DATABASE);
-        try {
-            RideRepository repo = new RideRepository(context);
-            repo.ensureRideIdentity();
-            repo.ensureContentHashes(); // 旧库内容哈希在后台补齐，不阻塞服务启动
+        try (RideRepository repo = new RideRepository(context)) {
             SQLiteDatabase source = repo.snapshotSource();
             int[] counts;
             synchronized (RideRepository.WRITE_LOCK) {
+                // 哈希计算到文件复制共用一次写锁，避免采样或暂停状态在两者之间变化。
+                repo.ensureRideIdentity();
+                repo.ensureContentHashes();
                 // Android 公开 SDK 无 SQLite backup API：锁住所有写入，检查点后复制主库。
                 Cursor checkpoint = source.rawQuery("PRAGMA wal_checkpoint(FULL)", null);
                 try {
@@ -197,7 +197,9 @@ public final class BackupArchive {
             settings.vehicleModel = settings.vehicleAddress == null ? null : "C2/EC2";
         }
         if (options.includeLanguage) settings.language = LocaleManager.getChoice(context);
-        if (options.includeAutoRecord) settings.autoRecord = new RideRepository(context).isAutoRecordEnabled();
+        if (options.includeAutoRecord) {
+            try (RideRepository repo = new RideRepository(context)) { settings.autoRecord = repo.isAutoRecordEnabled(); }
+        }
         return settings;
     }
 

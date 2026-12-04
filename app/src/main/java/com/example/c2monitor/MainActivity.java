@@ -811,34 +811,27 @@ public class MainActivity extends Activity {
         tvStatsEmpty.setVisibility(rides.isEmpty() ? View.VISIBLE : View.GONE);
         com.example.c2monitor.ui.ChartView chart = statsView.findViewById(R.id.statsChart);
         chart.setUnit("km");
-        java.util.List<RideRepository.RideSummary> chronological = new java.util.ArrayList<>(rides);
-        java.util.Collections.reverse(chronological); // 时间正序，柱状图从上到下
+        boolean monthly = com.example.c2monitor.domain.ChartLayout.aggregateByMonth(rides.size());
         ((TextView) statsView.findViewById(R.id.tvStatsChartTitle)).setText(
-                com.example.c2monitor.domain.ChartLayout.aggregateByMonth(chronological.size())
-                        ? R.string.stats_chart_title_month : R.string.stats_chart_title_ride);
+                monthly ? R.string.stats_chart_title_month : R.string.stats_chart_title_ride);
+        TextView order = statsView.findViewById(R.id.tvStatsOrder);
+        order.setText(monthly ? R.string.stats_order_month : R.string.stats_order_ride);
+        order.setVisibility(rides.isEmpty() ? View.GONE : View.VISIBLE);
+        chart.setVisibility(rides.isEmpty() ? View.GONE : View.VISIBLE);
+        java.util.List<com.example.c2monitor.domain.StatsTimeline.Entry> entries = new java.util.ArrayList<>();
+        for (RideRepository.RideSummary ride : rides) {
+            entries.add(new com.example.c2monitor.domain.StatsTimeline.Entry(ride.startMs, ride.distanceM));
+        }
         java.util.List<Double> values = new java.util.ArrayList<>();
         java.util.List<String> labels = new java.util.ArrayList<>();
-        if (com.example.c2monitor.domain.ChartLayout.aggregateByMonth(chronological.size())) {
-            // 数据多了自动按月份汇总：一根柱 = 一个月总里程，一屏可读。
-            java.util.LinkedHashMap<String, Double> byMonth = new java.util.LinkedHashMap<>();
-            for (RideRepository.RideSummary r : chronological) {
-                String key = new java.text.SimpleDateFormat("yyyy-MM", Locale.US)
-                        .format(new java.util.Date(r.startMs));
-                double sum = byMonth.containsKey(key) ? byMonth.get(key) : 0d;
-                byMonth.put(key, sum + r.distanceM / 1000);
-            }
-            for (java.util.Map.Entry<String, Double> e : byMonth.entrySet()) {
-                values.add(e.getValue());
-                labels.add(e.getKey().substring(2));
-            }
-        } else {
-            java.text.SimpleDateFormat fmt = new java.text.SimpleDateFormat("MM-dd", Locale.US);
-            for (RideRepository.RideSummary r : chronological) {
-                values.add(r.distanceM / 1000);
-                labels.add(fmt.format(new java.util.Date(r.startMs)));
-            }
+        java.util.List<String> details = new java.util.ArrayList<>();
+        for (com.example.c2monitor.domain.StatsTimeline.Row row :
+                com.example.c2monitor.domain.StatsTimeline.build(entries, java.util.TimeZone.getDefault())) {
+            values.add(row.distanceKm);
+            labels.add(row.date);
+            details.add(monthly ? getString(R.string.stats_month_rides_fmt, row.rideCount) : row.time);
         }
-        chart.setHorizontalBars(values, labels);
+        chart.setHorizontalBars(values, labels, details);
     }
 
     private boolean hasPerms() {

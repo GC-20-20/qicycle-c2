@@ -67,6 +67,9 @@
     <string name="stats_best_fmt">%.2f km</string>
     <string name="stats_chart_title_ride">每次骑行里程</string>
     <string name="stats_chart_title_month">每月骑行里程</string>
+    <string name="stats_order_ride">最新在前 · 按骑行开始时间排序</string>
+    <string name="stats_order_month">最新月份在前 · 按月汇总</string>
+    <string name="stats_month_rides_fmt">%d 次骑行</string>
     <string name="stats_empty">累计数据将在有骑行记录后显示。</string>
 
     <!-- 骑行总结页 -->

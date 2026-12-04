@@ -14,11 +14,12 @@ import java.util.UUID;
 public final class BackupImporter {
     private BackupImporter() {}
 
+    /** 校验后仅规范化 App 私有暂存库，不改原 ZIP 或本机现有记录。 */
     public static BackupModels.BackupSummary inspect(File directory) throws IOException {
         if (directory == null) throw new IOException("missing inspected backup");
         File dbFile = new File(directory, BackupConstants.DATABASE);
         if (!dbFile.isFile()) throw new IOException("missing backup database");
-        SQLiteDatabase db = SQLiteDatabase.openDatabase(dbFile.getPath(), null, SQLiteDatabase.OPEN_READONLY);
+        SQLiteDatabase db = SQLiteDatabase.openDatabase(dbFile.getPath(), null, SQLiteDatabase.OPEN_READWRITE);
         try {
             quickCheck(db);
             BackupModels.BackupSummary summary = new BackupModels.BackupSummary();
@@ -62,6 +63,8 @@ public final class BackupImporter {
                     summary.sampleCount++;
                 }
             } finally { samples.close(); }
+            // 原始哈希全部通过之后再转换；摘要预览和最终合并读取同一份规范化内容。
+            normalizeUnfinishedRides(db);
             summary.databaseVersion = db.getVersion();
             return summary;
         } finally { db.close(); }
@@ -142,6 +145,53 @@ public final class BackupImporter {
         } finally { source.close(); }
     }
 
+    private static void normalizeUnfinishedRides(SQLiteDatabase db) {
+        db.beginTransaction();
+        try {
+            java.util.List<Long> ids = new java.util.ArrayList<>();
+            Cursor pending = db.rawQuery("SELECT id FROM rides WHERE end_ms=0 ORDER BY id", null);
+            try { while (pending.moveToNext()) ids.add(pending.getLong(0)); }
+            finally { pending.close(); }
+            // 先固定 ID，避免更新筛选字段后 CursorWindow 翻页跳过后续骑行。
+            for (long id : ids) {
+                Cursor rides = db.rawQuery("SELECT start_ms,origin,pause_reason,notes FROM rides WHERE id=?",
+                        new String[]{String.valueOf(id)});
+                try {
+                    if (!rides.moveToFirst()) continue;
+                    long start = rides.getLong(0), end = Math.max(1, start);
+                    String bits = "";
+                    Cursor timing = db.rawQuery("SELECT MAX(t_ms),"
+                            + "MAX(CASE WHEN speed_source='BLE' THEN 1 ELSE 0 END),"
+                            + "MAX(CASE WHEN speed_source='GPS' THEN 1 ELSE 0 END)"
+                            + " FROM ride_samples WHERE ride_id=?", new String[]{String.valueOf(id)});
+                    try {
+                        if (timing.moveToFirst()) {
+                            end = Math.max(end, timing.getLong(0));
+                            if (timing.getInt(1) == 1) bits += "B";
+                            if (timing.getInt(2) == 1) bits += "G";
+                        }
+                    } finally { timing.close(); }
+                    double[] totals = com.example.c2monitor.data.RideRepository.recomputeAggregates(db, id);
+                    long elapsed = end - start, moving = (long) totals[1];
+                    String source = com.example.c2monitor.domain.AutoRideLogic.sourceLabel(bits);
+                    double avg = com.example.c2monitor.domain.RideMath.avgElapsedKmh(totals[0], elapsed);
+                    double avgMoving = com.example.c2monitor.domain.RideMath.avgMovingKmh(totals[0], moving);
+                    RideFingerprint.Record record = new RideFingerprint.Record(start, end, elapsed, moving,
+                            totals[0] * 1000, source, avg, avgMoving, totals[2], rides.getString(1),
+                            "UNKNOWN", rides.getString(2), rides.isNull(3) ? null : rides.getString(3));
+                    ContentValues values = new ContentValues();
+                    values.put("end_ms", end); values.put("elapsed_ms", elapsed); values.put("moving_ms", moving);
+                    values.put("distance_m", record.distanceM); values.put("distance_source", source);
+                    values.put("avg_speed_kmh", avg); values.put("avg_moving_kmh", avgMoving);
+                    values.put("max_speed_kmh", record.maxSpeedKmh); values.put("end_reason", "UNKNOWN");
+                    values.put("content_hash", RideFingerprint.hashStreaming(db, id, record));
+                    db.update("rides", values, "id=?", new String[]{String.valueOf(id)});
+                } finally { rides.close(); }
+            }
+            db.setTransactionSuccessful();
+        } finally { db.endTransaction(); }
+    }
+
     private static int[] copySamples(SQLiteDatabase source, SQLiteDatabase target, long oldRideId, long newRideId) {
         Cursor c = source.rawQuery("SELECT t_ms,speed_kmh,speed_source,lat,lng,gps_accuracy_m,gps_speed_mps,"
                 + "battery_pct,pulse_raw,is_moving FROM ride_samples WHERE ride_id=? ORDER BY id", new String[]{String.valueOf(oldRideId)});
@@ -157,7 +207,7 @@ public final class BackupImporter {
                     else if (i == 5 || i == 6) values.put(sampleColumn(i), c.getFloat(i));
                     else values.put(sampleColumn(i), c.getDouble(i));
                 }
-                values.put("is_moving", c.getInt(10));
+                values.put("is_moving", c.getInt(9));
                 if (target.insertOrThrow("ride_samples", null, values) <= 0) throw new IllegalStateException("sample insert failed");
                 count++;
             }
