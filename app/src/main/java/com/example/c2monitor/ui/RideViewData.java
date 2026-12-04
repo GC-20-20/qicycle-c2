@@ -84,5 +84,28 @@ public final class RideViewData {
         return new Point(p.lat, p.lng, Math.max(0, Math.min(1, x)), Math.max(0, Math.min(1, y)));
     }
 
+    /** 北向上、按近似地面距离等比缩放，并将轨迹包围盒居中到实际画布。 */
+    public static List<Point> fitTrack(List<Point> points, double width, double height, double padding) {
+        List<Point> fitted = new java.util.ArrayList<>();
+        if (points == null || points.isEmpty()) return fitted;
+        TrackBox box = trackBox(points);
+        double longitudeScale = Math.cos(Math.toRadians((box.minLat + box.maxLat) / 2));
+        double spanX = (box.maxLng - box.minLng) * longitudeScale;
+        double spanY = box.maxLat - box.minLat;
+        double availableW = Math.max(0, width - 2 * padding);
+        double availableH = Math.max(0, height - 2 * padding);
+        double scale = spanX > 0 ? availableW / spanX : Double.POSITIVE_INFINITY;
+        if (spanY > 0) scale = Math.min(scale, availableH / spanY);
+        if (Double.isInfinite(scale)) scale = 0; // 同一坐标重复出现时，绘制在正中央。
+        double left = (width - spanX * scale) / 2;
+        double top = (height - spanY * scale) / 2;
+        for (Point point : points) {
+            fitted.add(new Point(point.lat, point.lng,
+                    left + (point.lng - box.minLng) * longitudeScale * scale,
+                    top + (box.maxLat - point.lat) * scale));
+        }
+        return fitted;
+    }
+
     public static double avgDistance(double a, double b) { return (a + b) / 2; }
 }

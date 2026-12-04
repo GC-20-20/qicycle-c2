@@ -168,7 +168,7 @@ public class DesignSystemV12Check {
         String summaryXml = src("app/src/main/res/layout/activity_ride_summary.xml");
         check(summaryXml.contains("track") && summaryXml.contains("btnExportCsv") && summaryXml.contains("TextAppearance.C2Monitor.DisplaySummary"), "summary visual hierarchy and controls preserved");
         check(summaryXml.contains("tvChartSummary") && summaryXml.contains("tvReplayInfo")
-                        && summaryXml.contains("layout_height=\"132dp\"") && summaryXml.contains("layout_height=\"136dp\""),
+                        && summaryXml.contains("layout_height=\"156dp\"") && summaryXml.contains("layout_height=\"136dp\""),
                 "summary merges modules so metrics, chart, track and exports fit one screen");
         String summary = src("app/src/main/java/com/example/c2monitor/ui/RideSummaryActivity.java");
         check(summary.contains("R.id.tvUnavailable") && summary.contains("findViewById(R.id.btnBack)"), "missing record has an explanation and back action");

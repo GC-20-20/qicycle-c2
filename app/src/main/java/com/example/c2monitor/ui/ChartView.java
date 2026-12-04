@@ -37,6 +37,9 @@ public class ChartView extends View {
     }
     private final Paint batLine = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint batLabel = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint speedArea = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint markerSurface = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Path scratchSpeedArea = new Path();
     private final Paint timeAxis = new Paint(Paint.ANTI_ALIAS_FLAG);
     // 轴标签独立画笔：左轴右对齐、右轴左对齐，数值不越过绘图区边界。
     private final Paint axis = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -83,11 +86,13 @@ public class ChartView extends View {
         valueLabel.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         valueLabel.setFontFeatureSettings("tnum");
         valueLabel.setTextAlign(Paint.Align.RIGHT);
-        batLine.setColor(getColor(R.color.chart_battery)); batLine.setStrokeWidth(dp(1.5f));
+        batLine.setColor(getColor(R.color.chart_battery)); batLine.setStrokeWidth(dp(2));
         batLine.setStyle(Paint.Style.STROKE); batLine.setStrokeCap(Paint.Cap.ROUND);
-        batLabel.setColor(getColor(R.color.chart_battery)); batLabel.setTextSize(sp(11));
+        batLabel.setColor(getColor(R.color.text_secondary)); batLabel.setTextSize(sp(12));
+        speedArea.setStyle(Paint.Style.FILL);
+        markerSurface.setColor(getColor(R.color.bg_surface)); markerSurface.setStyle(Paint.Style.FILL);
         timeAxis.setColor(getColor(R.color.text_secondary)); timeAxis.setStrokeWidth(dp(1)); timeAxis.setTextSize(sp(10));
-        timeAxis.setTextAlign(Paint.Align.CENTER);
+        timeAxis.setTextAlign(Paint.Align.LEFT);
         axis.setColor(getColor(R.color.text_secondary)); axis.setTextSize(sp(11));
         axis.setTextAlign(Paint.Align.RIGHT);
         axisRight.setColor(getColor(R.color.chart_battery)); axisRight.setTextSize(sp(11));
@@ -242,12 +247,16 @@ public class ChartView extends View {
             float dualRightPad = Math.max(
                     com.example.c2monitor.domain.ChartLayout.rightAxisPad(batLabel.getTextSize()) * 0.55f,
                     axisRight.measureText("100%") + dp(12));
-            float axisH = (sampleTimes != null && sampleTimes.size() >= 2) ? dp(24) : 0f;
-            // 双折线压缩上下留白，矮卡片里也能保留足够的绘图高度。
-            float dualTopPad = dp(22);
-            drawDual(canvas, w, h, leftPad, dualRightPad, dualTopPad, plotH - axisH - (dualTopPad - topPad));
-            if (axisH > 0) drawTimeAxis(canvas, w, h, leftPad, dualRightPad, dualTopPad,
-                    plotH - axisH - (dualTopPad - topPad));
+            float axisH = com.example.c2monitor.domain.ChartTimeAxis.spanMs(sampleTimes) > 0
+                    ? dp(16) + timeAxis.descent() - timeAxis.ascent() : 0f;
+            // 图例与刻度分别留出空间；窄屏时图例换行，曲线仍叠加在同一绘图区。
+            float legendRowH = label.descent() - label.ascent();
+            float dualTopPad = dp(24) + legendRowH;
+            if (stackLegend(w - leftPad - dualRightPad)) dualTopPad += legendRowH + dp(8);
+            float dualPlotH = h - dualTopPad - axisH - dp(12);
+            if (dualPlotH <= 0) return;
+            drawDual(canvas, w, h, leftPad, dualRightPad, dualTopPad, dualPlotH);
+            if (axisH > 0) drawTimeAxis(canvas, w, h, leftPad, dualRightPad, dualTopPad, dualPlotH);
             return;
         }
         if (barMode && timeLabels != null) {
@@ -266,15 +275,17 @@ public class ChartView extends View {
         if (n < 1) return;
         prepareDual(n, leftPad, plotW, topPad, plotH);
 
-        drawLegend(canvas, leftPad, dp(13));
+        drawLegend(canvas, leftPad, dp(12) - label.ascent(), plotW);
         // 左轴：速度；右轴：电量 0..100。标签分别贴在绘图区两侧，不再压进曲线。
         for (int i = 0; i <= 2; i++) {
             float y = topPad + plotH * i / 2f;
             canvas.drawLine(leftPad, y, w - rightPad, y, grid);
             double sv = cacheNiceMax * (2 - i) / 2.0;
-            canvas.drawText(axisVal(sv), leftPad - dp(8), y + dp(4), axis);
+            canvas.drawText(axisVal(sv), leftPad - dp(8),
+                    y - (axis.ascent() + axis.descent()) / 2, axis);
             String pct = String.format(Locale.US, "%d%%", 100 - i * 50);
-            canvas.drawText(pct, w - rightPad + dp(8), y + dp(4), axisRight);
+            canvas.drawText(pct, w - rightPad + dp(8),
+                    y - (axisRight.ascent() + axisRight.descent()) / 2, axisRight);
         }
 
         int m = cacheIdx.length;
@@ -313,20 +324,30 @@ public class ChartView extends View {
                     (float) com.example.c2monitor.domain.ChartSmoothing.clampY(controlBuf[1], topPad, topPad + plotH),
                     x1, by[i + 1]);
         }
-        // 两条曲线一起从左向右展开。
+        // 速度下方轻渐变填充，电量保留清晰的蓝线；两条曲线共用绘图区和展开进度。
+        scratchSpeedArea.set(scratchSpeedPath);
+        scratchSpeedArea.lineTo(xs[m - 1], topPad + plotH);
+        scratchSpeedArea.lineTo(xs[0], topPad + plotH);
+        scratchSpeedArea.close();
         canvas.save();
-        canvas.clipRect(leftPad, topPad - dp(2), leftPad + plotW * reveal, topPad + plotH + dp(2));
+        canvas.clipRect(leftPad - dp(2), topPad - dp(2), leftPad + plotW * reveal + dp(2), topPad + plotH + dp(2));
+        canvas.drawPath(scratchSpeedArea, speedArea);
         canvas.drawPath(scratchSpeedPath, line);
         canvas.drawPath(scratchBatPath, batLine);
         canvas.restore();
         if (reveal <= 0.995f) return;
 
         // 图上只留点、不写字：数值统一放在图下一行固定文案，任何数据量都不会压字。
+        canvas.drawCircle(cacheXs[cachePeak], cacheYs[cachePeak], dp(5.5f), markerSurface);
         canvas.drawCircle(cacheXs[cachePeak], cacheYs[cachePeak], dp(3.5f), dot);
-        if (cacheFirstValid >= 0)
+        if (cacheFirstValid >= 0) {
+            canvas.drawCircle(cacheXs[cacheFirstValid], cacheBy[cacheFirstValid], dp(5), markerSurface);
             canvas.drawCircle(cacheXs[cacheFirstValid], cacheBy[cacheFirstValid], dp(3), batLine);
-        if (cacheLastValid >= 0 && cacheLastValid != cacheFirstValid)
+        }
+        if (cacheLastValid >= 0 && cacheLastValid != cacheFirstValid) {
+            canvas.drawCircle(cacheXs[cacheLastValid], cacheBy[cacheLastValid], dp(5), markerSurface);
             canvas.drawCircle(cacheXs[cacheLastValid], cacheBy[cacheLastValid], dp(3), batLine);
+        }
     }
 
     /**
@@ -339,6 +360,9 @@ public class ChartView extends View {
                 && cacheWidth == getWidth() && cacheHeight == getHeight()
                 && cacheSmoothed.length > 0) return;
 
+        int areaRgb = getColor(R.color.chart_speed) & 0x00FFFFFF;
+        speedArea.setShader(new android.graphics.LinearGradient(0, topPad, 0, topPad + plotH,
+                areaRgb | 0x20000000, areaRgb | 0x02000000, android.graphics.Shader.TileMode.CLAMP));
         float[] raw = new float[n];
         for (int i = 0; i < n; i++) raw[i] = values.get(i).floatValue();
         // 1 秒采样、几千个点时，逐点绘制只会变成一片毛刺：
@@ -346,7 +370,7 @@ public class ChartView extends View {
         cacheSmoothed = com.example.c2monitor.domain.ChartSampling.smooth(raw, 2);
         int maxPoints = Math.max(48, (int) (plotW / dp(2)));
         cacheIdx = com.example.c2monitor.domain.ChartSampling.envelopeIndices(cacheSmoothed, maxPoints);
-        cacheNiceMax = com.example.c2monitor.domain.ChartScale.niceMax(
+        cacheNiceMax = com.example.c2monitor.domain.ChartScale.speedMax(
                 com.example.c2monitor.domain.ChartSampling.peak(values));
 
         int m = cacheIdx.length;
@@ -381,17 +405,27 @@ public class ChartView extends View {
         cacheHeight = getHeight();
     }
 
-    /** 图例：彩色圆点 + 名称与单位，独占一行，不压轴标签。 */
-    private void drawLegend(Canvas canvas, float x, float y) {
+    private boolean stackLegend(float width) {
+        return dp(52) + label.measureText(getContext().getString(R.string.chart_legend_speed))
+                + batLabel.measureText(getContext().getString(R.string.chart_legend_battery)) > width;
+    }
+
+    /** 两种单位分别靠左右刻度对齐；文字统一用正文色，色点区分曲线。 */
+    private void drawLegend(Canvas canvas, float x, float y, float width) {
         String speed = getContext().getString(R.string.chart_legend_speed);
         String battery = getContext().getString(R.string.chart_legend_battery);
+        float centerOffset = (label.ascent() + label.descent()) / 2;
         legendDot.setColor(getColor(R.color.chart_speed));
-        canvas.drawCircle(x + dp(4), y - dp(4), dp(4), legendDot);
-        canvas.drawText(speed, x + dp(14), y, label);
-        float x2 = x + dp(14) + label.measureText(speed) + dp(24);
+        canvas.drawCircle(x + dp(4), y + centerOffset, dp(3), legendDot);
+        canvas.drawText(speed, x + dp(16), y, label);
+        float x2 = x + width - batLabel.measureText(battery) - dp(16);
+        if (stackLegend(width)) {
+            x2 = x;
+            y += label.descent() - label.ascent() + dp(8);
+        }
         legendDot.setColor(getColor(R.color.chart_battery));
-        canvas.drawCircle(x2, y - dp(4), dp(4), legendDot);
-        canvas.drawText(battery, x2 + dp(10), y, batLabel);
+        canvas.drawCircle(x2 + dp(4), y + centerOffset, dp(3), legendDot);
+        canvas.drawText(battery, x2 + dp(16), y, batLabel);
     }
 
     /** 曲线底部的极简时间轴：浅灰基线 + 少量分钟刻度，不遮挡曲线。 */
@@ -403,17 +437,24 @@ public class ChartView extends View {
         float axisY = topPad + plotH + dp(12);
         float x0 = leftPad, width = w - leftPad - rightPad;
         canvas.drawLine(x0, axisY - dp(4), x0 + width, axisY - dp(4), timeAxis);
-        // 标签变宽后减少刻度数量，避免相邻刻度文字重叠。
-        float sampleW = timeAxis.measureText(getContext().getString(R.string.chart_minute_short, 99.0));
-        int maxTicks = Math.max(2, (int) (width / (sampleW + dp(18))));
-        for (double m : com.example.c2monitor.domain.ChartTimeAxis.minuteTicks(span, maxTicks)) {
-            float x = com.example.c2monitor.domain.ChartTimeAxis.xForMinute(m, totalMin, x0, width);
-            canvas.drawLine(x, axisY - dp(6), x, axisY - dp(2), timeAxis);
-            String txt = m >= 10 ? getContext().getString(R.string.chart_minute_short, m)
-                    : getContext().getString(R.string.chart_minute, m);
+        String endLabel = com.example.c2monitor.domain.ChartTimeAxis.elapsedLabel(totalMin);
+        float endWidth = timeAxis.measureText(endLabel);
+        float endLeft = x0 + width - endWidth;
+        int maxTicks = Math.max(2, (int) (width / (endWidth + dp(18))));
+        List<Double> ticks = com.example.c2monitor.domain.ChartTimeAxis.minuteTicks(span, maxTicks);
+        float previousRight = Float.NEGATIVE_INFINITY;
+        for (int i = 0; i < ticks.size(); i++) {
+            double minute = ticks.get(i);
+            float x = com.example.c2monitor.domain.ChartTimeAxis.xForMinute(minute, totalMin, x0, width);
+            String txt = com.example.c2monitor.domain.ChartTimeAxis.elapsedLabel(minute);
             float tw = timeAxis.measureText(txt);
-            float tx = Math.max(leftPad, Math.min(w - rightPad - tw, x - tw / 2f));
-            canvas.drawText(txt, tx, axisY + dp(13), timeAxis);
+            float tx = Math.max(x0, Math.min(x0 + width - tw, x - tw / 2f));
+            boolean last = i == ticks.size() - 1;
+            // 优先保留真实结束时刻，其余标签必须同时避开已绘文字和末尾标签。
+            if (!last && (tx < previousRight + dp(8) || tx + tw + dp(8) > endLeft)) continue;
+            canvas.drawLine(x, axisY - dp(6), x, axisY - dp(2), timeAxis);
+            canvas.drawText(txt, tx, axisY - timeAxis.ascent(), timeAxis);
+            previousRight = tx + tw;
         }
     }
 

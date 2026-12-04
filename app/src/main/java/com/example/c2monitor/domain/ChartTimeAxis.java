@@ -34,6 +34,12 @@ public final class ChartTimeAxis {
         return out;
     }
 
+    /** 相对时间统一显示为分:秒，末尾保留真实结束时刻，不把 8:55 舍入成 9 分。 */
+    public static String elapsedLabel(double minute) {
+        long seconds = Math.max(0, Math.round(minute * 60));
+        return String.format(java.util.Locale.US, "%d:%02d", seconds / 60, seconds % 60);
+    }
+
     /** 单个刻度文本的绘制位置（像素）；x 由调用方按 x0 + min/total*width 算。 */
     public static float xForMinute(double minute, double totalMin, float x0, float width) {
         if (totalMin <= 0) return x0;

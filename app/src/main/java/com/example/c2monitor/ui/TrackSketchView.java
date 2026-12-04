@@ -39,7 +39,7 @@ public class TrackSketchView extends View {
     public TrackSketchView(Context c) { this(c, null); }
     public TrackSketchView(Context c, AttributeSet a) {
         super(c, a);
-        line.setColor(getColor(R.color.chart_speed)); line.setStrokeWidth(dp(4)); line.setStyle(Paint.Style.STROKE);
+        line.setColor(getColor(R.color.chart_speed)); line.setStrokeWidth(dp(3)); line.setStyle(Paint.Style.STROKE);
         line.setStrokeJoin(Paint.Join.ROUND); line.setStrokeCap(Paint.Cap.ROUND);
         trail.setColor(getColor(R.color.brand_pressed)); trail.setStrokeWidth(dp(5)); trail.setStyle(Paint.Style.STROKE);
         trail.setStrokeJoin(Paint.Join.ROUND); trail.setStrokeCap(Paint.Cap.ROUND);
@@ -122,13 +122,12 @@ public class TrackSketchView extends View {
             canvas.drawText(txt, (w - tw) / 2f, h / 2f, hint);
             return;
         }
-        float pad = dp(22);
+        float pad = Math.max(dp(28), labelText.getTextSize() + dp(12));
         if (cachedW != w || cachedH != h || cachedXs.length != frames.size()) {
-            RideViewData.TrackBox box = RideViewData.trackBox(cachedPts);
+            List<RideViewData.Point> fitted = RideViewData.fitTrack(cachedPts, w, h, pad);
             for (int i = 0; i < frames.size(); i++) {
-                RideViewData.Point n = RideViewData.normalize(cachedPts.get(i), box);
-                cachedXs[i] = pad + (float) n.x * (w - 2 * pad);
-                cachedYs[i] = pad + (float) n.y * (h - 2 * pad);
+                cachedXs[i] = (float) fitted.get(i).x;
+                cachedYs[i] = (float) fitted.get(i).y;
             }
             cachedW = w; cachedH = h;
             faintPath.reset();
