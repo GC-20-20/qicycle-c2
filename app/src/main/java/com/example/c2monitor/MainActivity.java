@@ -343,7 +343,10 @@ public class MainActivity extends Activity {
         }
         // 自动开始可能发生在本页不可见时，回来先向服务查询当前状态。
         // 只有权限齐全才允许启动服务，避免 Android 14 上前台服务缺权限崩溃。
-        if (hasPerms()) startServiceAction(RideRecorderService.ACTION_QUERY_STATE);
+        if (hasPerms()) {
+            startServiceAction(RideRecorderService.ACTION_REFRESH_LOCATION);
+            startServiceAction(RideRecorderService.ACTION_QUERY_STATE);
+        }
         // 未绑定时立即给出“正在扫描”反馈，避免点“扫描绑定”后一段时间没有任何提示。
         showScanningDialogIfUnbound();
         // 回到前台时恢复模拟数据，避免切后台后停在半截。
@@ -855,6 +858,8 @@ public class MainActivity extends Activity {
             need.add(Manifest.permission.BLUETOOTH_SCAN);
             need.add(Manifest.permission.BLUETOOTH_CONNECT);
         }
+        // Android 12+ 必须同次请求 COARSE + FINE，单独请求 FINE 可能被系统忽略。
+        need.add(Manifest.permission.ACCESS_COARSE_LOCATION);
         need.add(Manifest.permission.ACCESS_FINE_LOCATION);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             need.add(Manifest.permission.POST_NOTIFICATIONS);
@@ -875,7 +880,8 @@ public class MainActivity extends Activity {
     }
 
     private void startService() {
-        startService(new Intent(this, RideRecorderService.class));
+        startService(new Intent(this, RideRecorderService.class)
+                .setAction(RideRecorderService.ACTION_REFRESH_LOCATION));
     }
 
     private void startServiceAction(String action) {

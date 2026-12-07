@@ -107,6 +107,11 @@ public class SettingsActivity extends Activity {
     protected void onResume() {
         super.onResume();
         bindBindingRow(); // 绑定可能在本页打开期间变化（选车确认），回来时刷新
+        bindBackgroundLocation();
+        if (com.example.c2monitor.service.RideRecorderService.isRunning) {
+            startService(new Intent(this, com.example.c2monitor.service.RideRecorderService.class)
+                    .setAction(com.example.c2monitor.service.RideRecorderService.ACTION_REFRESH_LOCATION));
+        }
         ((android.widget.Switch) findViewById(R.id.switchAutoRecord)).setChecked(repo.isAutoRecordEnabled());
         ((android.widget.Switch) findViewById(R.id.switchDebug)).setChecked(
                 com.example.c2monitor.debug.DebugSettings.isEnabled(this));
@@ -137,6 +142,55 @@ public class SettingsActivity extends Activity {
             return insets;
         });
         root.requestApplyInsets();
+    }
+
+    private static final int REQUEST_LOCATION = 4103;
+    private static final int REQUEST_BACKGROUND_LOCATION = 4104;
+
+    private boolean hasFineLocation() {
+        return checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)
+                == android.content.pm.PackageManager.PERMISSION_GRANTED;
+    }
+
+    private void bindBackgroundLocation() {
+        boolean ready = hasFineLocation() && (android.os.Build.VERSION.SDK_INT < 29
+                || checkSelfPermission(android.Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+                == android.content.pm.PackageManager.PERMISSION_GRANTED);
+        ((android.widget.TextView) findViewById(R.id.tvBackgroundLocation)).setText(ready
+                ? R.string.settings_location_ready : R.string.settings_location_required);
+        findViewById(R.id.btnBackgroundLocation).setOnClickListener(v -> {
+            if (!hasFineLocation()) {
+                // 前台定位和后台定位必须分开请求。
+                requestPermissions(new String[] {android.Manifest.permission.ACCESS_COARSE_LOCATION,
+                        android.Manifest.permission.ACCESS_FINE_LOCATION}, REQUEST_LOCATION);
+            } else {
+                new android.app.AlertDialog.Builder(this)
+                        .setTitle(R.string.settings_background_location)
+                        .setMessage(R.string.settings_location_explain)
+                        .setNegativeButton(android.R.string.cancel, null)
+                        .setPositiveButton(R.string.settings_location_action, (d, w) -> {
+                            if (android.os.Build.VERSION.SDK_INT == 29 && !ready) {
+                                requestPermissions(new String[] {
+                                        android.Manifest.permission.ACCESS_BACKGROUND_LOCATION},
+                                        REQUEST_BACKGROUND_LOCATION);
+                            } else {
+                                startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                        android.net.Uri.parse("package:" + getPackageName())));
+                            }
+                        }).show();
+            }
+        });
+    }
+
+    @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grants) {
+        super.onRequestPermissionsResult(requestCode, permissions, grants);
+        if (requestCode == REQUEST_LOCATION || requestCode == REQUEST_BACKGROUND_LOCATION) {
+            bindBackgroundLocation();
+            if (hasFineLocation() && com.example.c2monitor.service.RideRecorderService.isRunning) {
+                startService(new Intent(this, com.example.c2monitor.service.RideRecorderService.class)
+                        .setAction(com.example.c2monitor.service.RideRecorderService.ACTION_REFRESH_LOCATION));
+            }
+        }
     }
 
     private void bindDebugSwitch() {

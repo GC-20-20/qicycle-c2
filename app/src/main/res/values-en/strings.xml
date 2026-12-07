@@ -103,6 +103,12 @@
     <string name="settings_title">Settings</string>
     <string name="settings_auto_record">Auto recording</string>
     <string name="settings_auto_desc">Start / stop rides automatically\nNo need to tap Start — recording follows speed and distance</string>
+    <string name="settings_background_location">Background location</string>
+    <string name="settings_location_action">Location permissions</string>
+    <string name="settings_location_ready">Background location is allowed. GPS recording can start after automatic startup or background recovery.</string>
+    <string name="settings_location_required">To record tracks after automatic startup without opening the app, choose “Allow all the time” and enable precise location in system permissions. “While using the app” may leave background rides without GPS.</string>
+    <string name="settings_location_explain">Background location is used only for ride tracks and detecting when you leave the bike. Data stays on this device. Choose “Allow all the time” next; if unavailable, open the system app permission settings.</string>
+    <string name="gps_background_required">GPS: allow background location in Settings</string>
     <string name="settings_rules_title">Detection rules (read-only)</string>
     <string name="settings_debug">Debug features</string>
     <string name="settings_debug_desc">When enabled, shows simulation and demo ride controls; off by default</string>

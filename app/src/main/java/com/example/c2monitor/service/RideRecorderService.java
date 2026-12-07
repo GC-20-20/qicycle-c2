@@ -17,9 +17,17 @@ import android.bluetooth.BluetoothProfile;
 import android.bluetooth.le.BluetoothLeScanner;
 import android.bluetooth.le.ScanCallback;
 import android.bluetooth.le.ScanResult;
+import android.bluetooth.le.ScanFilter;
+import android.bluetooth.le.ScanSettings;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.pm.ServiceInfo;
+import android.os.PowerManager;
+import android.os.SystemClock;
+import android.util.Log;
+
+import com.example.c2monitor.domain.BackgroundRecordingPolicy;
 import android.location.Location;
 import android.location.LocationListener;
 import android.location.LocationManager;
@@ -80,6 +88,8 @@ public class RideRecorderService extends Service {
     public static final String ACTION_KEEP_RIDING = "com.example.c2monitor.KEEP_RIDING";
     public static final String ACTION_AUTO_SETTINGS_CHANGED = "com.example.c2monitor.AUTO_SETTINGS_CHANGED";
     public static final String ACTION_QUERY_STATE = "com.example.c2monitor.QUERY_STATE";
+    /** 仅由可见 Activity 发送，允许以“使用期间”权限启用定位前台服务。 */
+    public static final String ACTION_REFRESH_LOCATION = "com.example.c2monitor.REFRESH_LOCATION";
     public static final String ACTION_BIND = "com.example.c2monitor.BIND";
     public static final String ACTION_UNBIND = "com.example.c2monitor.UNBIND";
     public static final String ACTION_RESCAN_BIND = "com.example.c2monitor.RESCAN_BIND";
@@ -148,6 +158,11 @@ public class RideRecorderService extends Service {
     private double gpsEma = -1;
 
     private boolean gpsStarted;
+    private boolean locationForeground;
+    private boolean locationPermissionBlocked;
+    private long lastGpsRequestElapsed = -1, lastGpsFixElapsed = -1;
+    private PowerManager.WakeLock recordingWakeLock;
+    private long lastWakeRenewElapsed;
     private volatile boolean autoRecordEnabled; // 内存缓存，避免每帧查 SQLite
 
     @Override protected void attachBaseContext(Context base) {
@@ -171,7 +186,14 @@ public class RideRecorderService extends Service {
         autoRecordEnabled = repo.isAutoRecordEnabled();
         createChannel();
         lastNotificationText = initialNotificationText();
-        startForeground(NOTIF_ID, buildNotification(lastNotificationText));
+        // 后台自启时先只启用 BLE 类型；Android 11+ 的“使用期间”位置权限
+        // 不足以在后台创建可访问 GPS 的服务，不能隐式一次启动两种类型。
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            startForeground(NOTIF_ID, buildNotification(lastNotificationText),
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE);
+        } else {
+            startForeground(NOTIF_ID, buildNotification(lastNotificationText));
+        }
         recoverActiveRide();
         startGps(); // 服务启动即开始定位，不必等到开始记录
         // 已绑定则直连绑定地址；未绑定先扫描候选车让用户选择（除非用户上次已取消）。
@@ -182,6 +204,10 @@ public class RideRecorderService extends Service {
         main.postDelayed(new Runnable() {
             @Override public void run() {
                 checkDisconnectFinish();
+                updateRecordingWakeLock();
+                boolean needsGps = deviceConnected || RideMath.stateAllowsTick(state.name());
+                if (BackgroundRecordingPolicy.shouldRestartGps(SystemClock.elapsedRealtime(),
+                        lastGpsRequestElapsed, lastGpsFixElapsed, gpsStarted, needsGps)) startGps();
                 long now = System.currentTimeMillis();
                 boolean bleFresh = lastFrameTime > 0 && now - lastFrameTime <= 5000;
                 // 速度来源永远只有 BLE：GPS 只用于轨迹/远离/停稳辅助，绝不参与里程积分。
@@ -213,6 +239,10 @@ public class RideRecorderService extends Service {
     public int onStartCommand(Intent intent, int flags, int startId) {
         if (intent != null) {
             String a = intent.getAction();
+            if (ACTION_REFRESH_LOCATION.equals(a)) {
+                startGps(true);
+                return START_STICKY;
+            }
             if (ACTION_START.equals(a)) startRecording();
             else if (ACTION_PAUSE.equals(a)) pauseRecording();
             else if (ACTION_FINISH.equals(a)) finishRecording();
@@ -314,6 +344,7 @@ public class RideRecorderService extends Service {
         main.removeCallbacksAndMessages(null); // 停掉 1s 遥测循环与待执行的自动结束
         cancelConfirmNotification();
         stopGps();
+        if (recordingWakeLock != null && recordingWakeLock.isHeld()) recordingWakeLock.release();
         // 先把引用置空再关闭，让迟到的 GATT 回调因 g != gatt 被丢弃，不会重新排重连。
         BluetoothGatt g = gatt;
         gatt = null;
@@ -372,6 +403,7 @@ public class RideRecorderService extends Service {
         String km = String.format(Locale.US, "%.2f km · %d:%02d",
                 tripKm, (int) (movingMs / 60000), (int) (movingMs / 1000) % 60);
         String text = status + "\n" + km;
+        if (locationPermissionBlocked) text += "\n" + lc.getString(R.string.gps_background_required);
         publishNotification(nm, text);
     }
 
@@ -459,7 +491,11 @@ public class RideRecorderService extends Service {
         scanner = a.getBluetoothLeScanner();
         if (scanner == null) { scanning = false; emitStatus(lstr(R.string.st_scan_unavailable)); scheduleReconnect(10000); return; }
         emitStatus(lstr(R.string.st_scanning));
-        scanner.startScan(scanCb);
+        // 无过滤扫描在熄屏时会被 Android 暂停；已绑定必须把 MAC 过滤下推给系统。
+        ScanFilter filter = new ScanFilter.Builder().setDeviceAddress(targetAddress).build();
+        ScanSettings settings = new ScanSettings.Builder()
+                .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build();
+        scanner.startScan(java.util.Collections.singletonList(filter), settings, scanCb);
         main.postDelayed(bleScanTimeout, 15000);
     }
 
@@ -773,6 +809,7 @@ public class RideRecorderService extends Service {
                 disconnectedSinceMs = 0;
                 disconnectGraceUntilMs = 0;
                 reconnectAttempts = 0;
+                main.post(() -> { if (g == gatt && deviceConnected) startGps(); });
                 connectAttemptGatt = null;
                 main.removeCallbacks(connectTimeoutRunnable);
                 emitConnection();
@@ -814,7 +851,11 @@ public class RideRecorderService extends Service {
         public void onCharacteristicChanged(BluetoothGatt g, BluetoothGattCharacteristic c) {
             if (g != gatt) return; // 旧连接的迟到帧不得触发绑定确认/遥测
             byte[] v = c.getValue();
-            if (v != null) onFrame(v);
+            if (v != null) {
+                byte[] frame = v.clone();
+                // 与 1Hz 定时器和 GPS 同线程，避免起步累计/状态切换在两个线程交错。
+                main.post(() -> { if (g == gatt) onFrame(frame); });
+            }
         }
     };
 
@@ -836,6 +877,7 @@ public class RideRecorderService extends Service {
         lastPulse = f.pulseRaw;
         lastSource = "BLE";
         lastSpeed = f.speedKmh;
+        updateRecordingWakeLock();
         // 最高速只在 tick() 内按本次骑行状态与采用的速度源更新
         if (RideMath.stateAllowsTick(state.name())) {
             tick(f.speedKmh, "BLE", now);
@@ -845,14 +887,72 @@ public class RideRecorderService extends Service {
         emitTelemetry();
     }
 
-    private void startGps() {
-        if (gpsStarted) return;
+    private void updateRecordingWakeLock() {
+        boolean needed = BackgroundRecordingPolicy.needsCpu(state.name(), pauseReason,
+                autoRecordEnabled, autoStopPending, deviceConnected, lastSpeed,
+                lastFrameTime > 0 ? System.currentTimeMillis() - lastFrameTime : -1);
+        if (!needed) {
+            if (recordingWakeLock != null && recordingWakeLock.isHeld()) recordingWakeLock.release();
+            return;
+        }
+        if (recordingWakeLock == null) {
+            PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+            if (pm == null) return;
+            recordingWakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "c2monitor:ride");
+            recordingWakeLock.setReferenceCounted(false);
+        }
+        long now = SystemClock.elapsedRealtime();
+        if (!recordingWakeLock.isHeld() || now - lastWakeRenewElapsed >= 60_000) {
+            recordingWakeLock.acquire(120_000); // 有上限；只在起步确认/活动行程期间续期
+            lastWakeRenewElapsed = now;
+        }
+    }
+
+    private void startGps() { startGps(false); }
+
+    private void startGps(boolean visibleActivity) {
+        long now = SystemClock.elapsedRealtime();
+        // 页面回来可立即重试上次权限失败；已正常订阅时仍遵守搜星重试间隔。
+        if (!(visibleActivity && !gpsStarted)
+                && !BackgroundRecordingPolicy.shouldRestartGps(now, lastGpsRequestElapsed,
+                lastGpsFixElapsed, gpsStarted, true)) return;
+        lastGpsRequestElapsed = now;
+        boolean fine = checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION)
+                == PackageManager.PERMISSION_GRANTED;
+        boolean background = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q
+                || checkSelfPermission(android.Manifest.permission.ACCESS_BACKGROUND_LOCATION)
+                == PackageManager.PERMISSION_GRANTED;
+        if (!locationForeground && !BackgroundRecordingPolicy.canStartLocation(
+                Build.VERSION.SDK_INT, fine, background, visibleActivity)) {
+            locationPermissionBlocked = true;
+            updateNotification();
+            Log.w("C2Recorder", "GPS unavailable: grant precise/always location or open the app");
+            return;
+        }
         LocationManager lm = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
         if (lm == null) return;
         try {
-            lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, GPS_MIN_MS, 0f, locListener);
+            if (!locationForeground && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                startForeground(NOTIF_ID, buildNotification(lastNotificationText),
+                        ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
+                                | ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION);
+            }
+            locationForeground = true;
+            // request 成功只代表注册成功，不代表过夜后仍在回调。陈旧订阅先移除再注册。
+            if (gpsStarted) lm.removeUpdates(locListener);
+            gpsStarted = false;
+            lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, GPS_MIN_MS, 0f,
+                    locListener, Looper.getMainLooper());
             gpsStarted = true;
-        } catch (SecurityException ignored) {}
+            locationPermissionBlocked = false;
+            updateNotification();
+            Log.i("C2Recorder", "GPS subscription registered");
+        } catch (SecurityException | IllegalStateException e) {
+            gpsStarted = false;
+            locationPermissionBlocked = e instanceof SecurityException;
+            updateNotification();
+            Log.w("C2Recorder", "GPS registration failed; will retry", e);
+        }
     }
 
     private void stopGps() {
@@ -860,16 +960,27 @@ public class RideRecorderService extends Service {
         LocationManager lm = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
         if (lm != null) { try { lm.removeUpdates(locListener); } catch (SecurityException ignored) {} }
         gpsStarted = false;
+        lastGpsRequestElapsed = -1;
+        lastGpsFixElapsed = -1;
+        lastGpsFixMs = 0;
     }
 
     private final LocationListener locListener = new LocationListener() {
         @Override public void onLocationChanged(Location loc) { onGps(loc); }
         @Override public void onStatusChanged(String s, int i, Bundle b) {}
-        @Override public void onProviderEnabled(String s) {}
-        @Override public void onProviderDisabled(String s) {}
+        @Override public void onProviderEnabled(String s) { startGps(); }
+        @Override public void onProviderDisabled(String s) {
+            lastGpsFixMs = 0;
+            lastGpsFixElapsed = -1;
+            emitTelemetry();
+        }
     };
 
     private void onGps(Location loc) {
+        long fixElapsed = loc.getElapsedRealtimeNanos() / 1_000_000L;
+        long age = SystemClock.elapsedRealtime() - fixElapsed;
+        if (age < 0 || age > 10_000) return; // 迟到的缓存定位不能冒充本次骑行的实时坐标
+        lastGpsFixElapsed = fixElapsed;
         long now = System.currentTimeMillis();
         float accuracy = loc.getAccuracy();
         double raw = loc.hasSpeed() ? loc.getSpeed() * 3.6 : 0;
@@ -879,7 +990,7 @@ public class RideRecorderService extends Service {
         lastLat = lat;
         lastLng = lng;
         lastAccuracy = accuracy;
-        lastGpsFixMs = now;
+        lastGpsFixMs = now - age;
 
         // 轨迹用：严格过滤，低精度/静止抖动/异常速度的点不进入轨迹采样。
         boolean trackOk = true;
@@ -1099,6 +1210,7 @@ public class RideRecorderService extends Service {
         autoStopHeldMs = 0;
         autoStartHeldMs = 0;
         tickLastMs = System.currentTimeMillis();
+        updateRecordingWakeLock();
         emitState();
         updateNotification();
     }
@@ -1135,6 +1247,7 @@ public class RideRecorderService extends Service {
         autoStopPending = false;
         disconnectedSinceMs = 0;
         tickLastMs = 0; sourceBits = "";
+        updateRecordingWakeLock();
         startGps();
         emitState();
         updateNotification();
@@ -1146,6 +1259,7 @@ public class RideRecorderService extends Service {
             pauseReason = "MANUAL"; // 手动暂停优先：只能手动继续
             if (activeRideId > 0) repo.setPauseReason(activeRideId, pauseReason);
             cancelConfirmNotification(); // 撤掉已弹出的自动结束通知，避免它继续生效
+            updateRecordingWakeLock();
             emitState();
             updateNotification();
         }
@@ -1234,6 +1348,7 @@ public class RideRecorderService extends Service {
         lastTrackLat = null; lastTrackLng = null; // 清除旧轨迹点，避免下一段误用
         stopGps();
         resetRideMetrics(); // 通知和实时页不再显示上一段的里程/时长
+        updateRecordingWakeLock();
         emitState();
         emitTelemetry(); // 断连结束后也刷新实时页，避免残留上一段数据
         emitLog(lstr(R.string.ride_saved));

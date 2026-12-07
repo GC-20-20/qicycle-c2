@@ -27,6 +27,18 @@
                 android:layout_width="wrap_content" android:layout_height="wrap_content" />
         </LinearLayout>
 
+        <TextView android:text="@string/settings_background_location" android:textAppearance="@style/TextAppearance.C2Monitor.TitleSection"
+            android:layout_marginTop="@dimen/space_5" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+        <LinearLayout android:orientation="vertical" android:background="@drawable/bg_card"
+            android:padding="@dimen/space_4" android:layout_marginTop="@dimen/space_2"
+            android:layout_width="match_parent" android:layout_height="wrap_content">
+            <TextView android:id="@+id/tvBackgroundLocation" android:textAppearance="@style/TextAppearance.C2Monitor.BodyCompact"
+                android:layout_width="match_parent" android:layout_height="wrap_content" />
+            <Button android:id="@+id/btnBackgroundLocation" android:text="@string/settings_location_action"
+                style="@style/Widget.C2Monitor.Button.Text" android:layout_marginTop="@dimen/space_2"
+                android:layout_width="wrap_content" android:layout_height="wrap_content" />
+        </LinearLayout>
+
         <TextView android:text="@string/settings_language" android:textAppearance="@style/TextAppearance.C2Monitor.TitleSection"
             android:layout_marginTop="@dimen/space_5" android:layout_width="wrap_content" android:layout_height="wrap_content" />
         <LinearLayout android:id="@+id/langButtons" android:orientation="horizontal"

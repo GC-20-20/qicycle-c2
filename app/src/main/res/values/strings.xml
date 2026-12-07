@@ -103,6 +103,12 @@
     <string name="settings_title">设置</string>
     <string name="settings_auto_record">自动记录</string>
     <string name="settings_auto_desc">自动开始 / 结束骑行\n无需点击开始，系统按速度和距离自动记录</string>
+    <string name="settings_background_location">后台定位</string>
+    <string name="settings_location_action">设置定位权限</string>
+    <string name="settings_location_ready">已允许后台定位。自启或后台恢复后可启动 GPS 轨迹记录。</string>
+    <string name="settings_location_required">自启后不打开应用也要记录轨迹，请在系统定位权限中选择“始终允许”，并开启“精确位置”。仅“使用期间允许”可能导致后台行程没有 GPS。</string>
+    <string name="settings_location_explain">后台定位仅用于骑行轨迹和远离车辆判定，数据只保存在本机。请在下一步选择“始终允许”；若未显示该选项，请进入系统应用权限设置。</string>
+    <string name="gps_background_required">GPS：请在设置中允许后台定位</string>
     <string name="settings_rules_title">判定口径（只读）</string>
     <string name="settings_debug">调试功能</string>
     <string name="settings_debug_desc">开启后显示模拟数据、示例骑行等调试入口；默认关闭</string>
