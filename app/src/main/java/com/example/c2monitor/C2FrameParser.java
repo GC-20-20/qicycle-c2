@@ -27,6 +27,9 @@ public final class C2FrameParser {
         return new C2StatusFrame(pct, kmh, b4, nowMs);
     }
 
+    /** 新连接/新行程边界清除去重状态，首帧不能被上一段相同数据吞掉。 */
+    public void reset() { lastHex = null; lastCrcValid = false; }
+
     public String lastHex() { return lastHex; }
     /** 最近一次 parseDecoded 的 CRC 结果，供调用方复用，避免重复计算。 */
     public boolean lastCrcValid() { return lastCrcValid; }

@@ -33,7 +33,7 @@ public class AutoRideDbCheck {
 
         // Service：接入 AutoRideLogic + 计时状态 + 远离 + 通知确认。
         check(svc.contains("AutoRideLogic"), "service references auto-ride logic");
-        check(svc.contains("autoStartHeldMs") && svc.contains("autoStopHeldMs"),
+        check(svc.contains("AutoStartConfirmation autoStart") && svc.contains("autoStopHeldMs"),
                 "service tracks auto start/stop hold timers");
         check(svc.contains("ACTION_AUTO_FINISH"), "service handles auto-finish notification action");
         check(svc.contains("awayHeldMs") && svc.contains("validAwayPoints"),

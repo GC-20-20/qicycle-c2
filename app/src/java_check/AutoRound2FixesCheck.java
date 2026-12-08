@@ -22,14 +22,14 @@ public class AutoRound2FixesCheck {
         check(svc.contains("private void resumeFromPause()")
                         && svc.contains("cancelConfirmNotification();\n        state = RecordingState.RECORDING;"),
                 "auto-stop notification resume resets confirmation state");
-        check(svc.contains("lowSpeedMs = 0;\n        highSpeedMs = 0;\n        autoStopHeldMs = 0;\n        autoStartHeldMs = 0;\n        tickLastMs = System.currentTimeMillis();"),
+        check(svc.contains("lowSpeedMs = 0;\n        highSpeedMs = 0;\n        autoStopHeldMs = 0;\n        autoStart.reset();\n        tickLastMs = System.currentTimeMillis();"),
                 "notification resume resets low-speed timers");
 
         // 3. 远离锚点不取上一段旧 GPS。
         check(!svc.contains("awayAnchorLat = lastTrackLat;"), "away anchor no longer seeded from stale track point");
 
         // 4 & 5. 自动结束/远离也受开关约束；关开关取消待确认。
-        check(svc.contains("autoStartHeldMs = 0;\n                    autoStopHeldMs = 0;"),
+        check(svc.contains("autoStart.reset();\n                    autoStopHeldMs = 0;"),
                 "turning switch off clears start and stop timers");
         check(svc.contains("cancelConfirmNotification(); // 关掉总开关即撤销所有待执行的自动结束"),
                 "turning switch off cancels pending confirmation");

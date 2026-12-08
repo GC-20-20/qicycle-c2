@@ -43,9 +43,12 @@ public class AnimationStateCheck {
                         && !live.contains("live_idle_hint"),
                 "status text sits under the animation without a separate status card");
 
-        // 直连记忆 MAC 使用单独文案，避免“没扫到车却在连接中”。
-        check(svc.contains("emitStatus(lstr(R.string.st_reconnecting_direct))"),
-                "direct reconnect uses its own status text");
+        // 无车时持续扫描；仅发现广播后进入连接状态，避免无车也显示“连接中”。
+        String reconnect = svc.substring(svc.indexOf("private final Runnable reconnectRunnable"),
+                svc.indexOf("private final Runnable connectTimeoutRunnable"));
+        check(reconnect.contains("startBle();") && !reconnect.contains("getRemoteDevice")
+                        && svc.contains("emitStatus(lstr(R.string.st_scanning))"),
+                "absent bound bike stays in the scanning phase");
         check(zh.contains("st_reconnecting_direct") && zh.contains("正在回连已绑定的车辆")
                         && en.contains("st_reconnecting_direct") && en.contains("Reconnecting to the bound bike"),
                 "direct reconnect text is localized");

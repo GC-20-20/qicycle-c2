@@ -41,9 +41,9 @@ public class AutoRound10FixesCheck {
         check(svc.contains("if (!bleFreshForStop && !gpsFreshForStop) { autoStopHeldMs = 0; return; }"),
                 "stop timer requires a fresh speed source");
 
-        // 7. 待机时 1Hz 循环也推进自动开始计时。
-        check(svc.contains("evaluateAutoStart(bleFresh ? lastSpeed : 0, now)"),
-                "idle loop advances auto-start hold");
+        // 7. 相同的 BLE 状态帧也推进确认，不需要合成定时样本。
+        check(svc.contains("evaluateAutoStart(lastSpeed, elapsed)"),
+                "repeated real status frames advance auto-start hold");
 
         // 8. 远离判定只用被接受的轨迹点。
         check(svc.contains("evaluateAwayVehicle(lat, lng, accuracy, now);"),

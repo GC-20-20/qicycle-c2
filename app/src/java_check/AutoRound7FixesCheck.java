@@ -17,7 +17,7 @@ public class AutoRound7FixesCheck {
         String main = src("app/src/main/java/com/example/c2monitor/MainActivity.java");
 
         // 1. 手动结束后清空自动开始计时。
-        check(svc.contains("autoStartHeldMs = 0; lastAutoSpeedMs = 0;"),
+        check(svc.contains("autoStart.reset(); // 手动结束"),
                 "finish clears auto-start hold");
 
         // 2. 被杀恢复一律按最后样本收尾，暂停骑行也不虚增时长。

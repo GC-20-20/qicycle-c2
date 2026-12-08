@@ -36,6 +36,19 @@ public class BackgroundRecordingPolicyCheck {
         check(BackgroundRecordingPolicy.canStartLocation(34, true, false, true), "visible app can promote to location foreground service");
         check(!BackgroundRecordingPolicy.canStartLocation(34, false, true, true), "background grant never replaces fine permission");
         check(BackgroundRecordingPolicy.canStartLocation(29, true, false, false), "Android 10 permits location foreground service startup");
+        check(!BackgroundRecordingPolicy.needsGps("IDLE", morning, 0), "no GPS request after an idle overnight startup");
+        check(BackgroundRecordingPolicy.needsGps("IDLE", morning, morning + 120_000), "vehicle discovery warms GPS before speed confirmation");
+        check(!BackgroundRecordingPolicy.needsGps("IDLE", morning + 120_000, morning + 120_000), "parked connected bike stops GPS after preparation window");
+        check(BackgroundRecordingPolicy.needsGps("RECORDING", morning + 180_000, 0), "recording keeps GPS beyond preparation window");
+        check(BackgroundRecordingPolicy.needsGps("PAUSED", morning + 180_000, 0), "active ride disconnect grace retains GPS");
+        check(BackgroundRecordingPolicy.monitorDelayMs("IDLE", false, 0, -1, false) == 60_000,
+                "overnight standby checks once per minute instead of once per second");
+        check(BackgroundRecordingPolicy.monitorDelayMs("IDLE", true, 0, 0, true) == 10_000,
+                "stationary GPS preparation has a moderate watchdog interval");
+        check(BackgroundRecordingPolicy.monitorDelayMs("IDLE", true, 3, 0, true) == 1000,
+                "slow departure immediately enables one-second buffering");
+        check(BackgroundRecordingPolicy.monitorDelayMs("RECORDING", false, 0, 6000, true) == 1000,
+                "disconnect finish timers remain responsive while recording");
         System.out.println("ALL PASS");
     }
 }

@@ -69,7 +69,7 @@ public class BindingFlowCheck {
                 "fallback scan never runs while a bind is pending");
 
         // 9. 绑定确认在主线程完成、可取消超时、用有效帧而非去重新帧。
-        check(svc.contains("main.post(this::confirmBindingIfPending);"),
+        check(svc.contains("if (crcValid && pendingBindAddress != null) confirmBindingIfPending();"),
                 "binding confirmed on main thread from a valid frame");
         check(svc.contains("if (crcValid && pendingBindAddress != null)"),
                 "confirmation uses valid frame, not deduped new frame");

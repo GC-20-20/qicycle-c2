@@ -53,6 +53,24 @@ public class RideRepository implements java.io.Closeable {
         }
     }
 
+    /** 行程和起步样本在同一事务内创建，进程中断也不会只回填开始时间。 */
+    public long startRideWithSamples(long startMs, String origin,
+                                    List<com.example.c2monitor.domain.RideStartBuffer.Sample> samples) {
+        synchronized (WRITE_LOCK) {
+            SQLiteDatabase db = helper.getWritableDatabase();
+            db.beginTransaction();
+            try {
+                long id = startRide(startMs, origin);
+                for (com.example.c2monitor.domain.RideStartBuffer.Sample row : samples) {
+                    addSample(id, row.timeMs, row.speedKmh, "BLE", row.lat, row.lng,
+                            row.accuracyM, row.gpsSpeedMps, row.battery, row.pulse, row.moving());
+                }
+                db.setTransactionSuccessful();
+                return id;
+            } finally { db.endTransaction(); }
+        }
+    }
+
     public void finishRide(long id, long endMs, long elapsedMs, long movingMs,
                            double distanceM, String source, double avg, double avgMoving, double max,
                            String endReason) {

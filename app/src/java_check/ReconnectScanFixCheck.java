@@ -2,7 +2,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 
-/** 扫描/重连：已绑定时只连绑定地址、扫描超时状态复位、重扫清理直连计数。 */
+/** 扫描/重连：只连绑定地址，持续过滤扫描，无车时不进行盲目直连。 */
 public class ReconnectScanFixCheck {
     private static void check(boolean ok, String name) {
         if (!ok) throw new AssertionError("FAIL: " + name);
@@ -21,14 +21,17 @@ public class ReconnectScanFixCheck {
         check(!svc.contains("if (!known && !named) return;"),
                 "no name-based auto-connect to arbitrary C2 bikes");
 
-        // 2. 扫描超时必须复位 UI 状态，不能一直显示“扫描中…”。
-        check(svc.contains("emitStatus(lstr(R.string.st_no_vehicle_retry))"),
-                "scan timeout reports real state instead of leaving 扫描中");
-        check(svc.contains("if (!deviceConnected) scheduleReconnect(15000);"),
-                "scan timeout still schedules next attempt");
+        // 2. 持续扫描与 UI 状态一致，续订时不留等待盲区。
+        check(svc.contains("emitStatus(lstr(R.string.st_scanning))"),
+                "bound standby reports an active scan");
+        check(svc.contains("if (!deviceConnected) startBle();"),
+                "scan renewal immediately starts the next scan");
 
-        // 3. 每次重新扫描都清掉旧直连计数。
-        check(svc.contains("reconnectAttempts = 0;"), "fresh scan resets direct-retry counter");
+        // 3. 重试只恢复扫描，不再对不在场的车辆重复直连。
+        String retry = svc.substring(svc.indexOf("private final Runnable reconnectRunnable"),
+                svc.indexOf("private final Runnable connectTimeoutRunnable"));
+        check(retry.contains("startBle();") && !retry.contains("getRemoteDevice"),
+                "reconnect waits for advertising instead of blind GATT attempts");
 
         // 4. 未绑定时重连不进入直连循环，回到扫描选择。
         check(svc.contains("DeviceBinding.getAddress(RideRecorderService.this) == null) {\n                if (!bindCancelled) startBindScan();"),

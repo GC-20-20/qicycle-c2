@@ -19,9 +19,9 @@ public class AutoRound3FixesCheck {
         String repo = src("app/src/main/java/com/example/c2monitor/data/RideRepository.java");
         String settings = src("app/src/main/java/com/example/c2monitor/ui/SettingsActivity.java");
 
-        // 1. 自动开始计时首帧必须有 dt。
-        check(svc.contains("autoStartHeldMs > 0 ? Math.min(5000, now - lastAutoSpeedMs) : 1000"),
-                "auto-start hold advances on first frame");
+        // 1. 第一条实测帧设定起点；后续帧使用单调时间。
+        check(svc.contains("long heldMs = autoStart.observe(speedKmh, now);"),
+                "auto-start uses consecutive real frame timestamps");
 
         // 2. 远离判定只在停稳后启用，锚点取停稳位置。
         check(logic.contains("AWAY_STOP_ANCHOR_MS"), "away stop-anchor constant exists");

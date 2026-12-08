@@ -30,8 +30,9 @@ public class FixRound4Check {
         check(!main.contains("骑行时长"), "live page has no 骑行时长 label");
         check(strings.contains("<string name=\"summary_elapsed\">记录时长</string>"), "string resources renamed");
 
-        // 2. GPS 采样质量：服务启动即定位，质量过滤 + 陈旧点不写入轨迹。
-        check(svc.contains("startGps(); // 服务启动即开始定位"), "GPS active before recording");
+        // 2. GPS 采样质量：发现车辆时按需定位，质量过滤 + 陈旧点不写入轨迹。
+        check(svc.contains("prepareForVehicle();") && svc.contains("if (!gpsNeeded()) return;"),
+                "GPS prepares for a vehicle but stays off without demand");
         check(svc.contains("trackFresh ? lastLat : null"), "any fresh GPS fix written to samples; strict filter only for track/away decisions");
         check(svc.contains("lastLat = lat;"), "all fixes kept for display regardless of accuracy");
         check(track.contains("TrackReplay.frames") && svc.contains("GpsStatus.trackAcceptable"),

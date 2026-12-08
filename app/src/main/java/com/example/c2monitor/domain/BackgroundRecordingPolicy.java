@@ -30,6 +30,17 @@ public final class BackgroundRecordingPolicy {
         return "IDLE".equals(state) && autoEnabled && fresh && speedKmh >= AutoRideLogic.AUTO_START_KMH;
     }
 
+    public static boolean needsGps(String state, long nowElapsed, long preparationUntilElapsed) {
+        return RideMath.stateAllowsTick(state) || nowElapsed < preparationUntilElapsed;
+    }
+
+    public static long monitorDelayMs(String state, boolean connected, double speedKmh,
+                                      long frameAgeMs, boolean gpsNeeded) {
+        if (RideMath.stateAllowsTick(state) || (connected && frameAgeMs >= 0 && frameAgeMs <= 5000
+                && speedKmh > RideMath.PAUSE_KMH)) return 1000;
+        return gpsNeeded ? 10_000 : 60_000;
+    }
+
     public static boolean canStartLocation(int sdk, boolean fineGranted,
                                           boolean backgroundGranted, boolean visibleActivity) {
         return fineGranted && (sdk < 30 || backgroundGranted || visibleActivity);

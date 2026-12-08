@@ -45,7 +45,7 @@ public class AutoRound4FixesCheck {
                 "valid away points reset when back inside range");
 
         // 7. 真实开关/连接传入判定函数。
-        check(svc.contains("AutoRideLogic.shouldAutoStart(speedKmh, autoStartHeldMs, deviceConnected, autoRecordEnabled)"),
+        check(svc.contains("AutoRideLogic.shouldAutoStart(speedKmh, heldMs, deviceConnected, autoRecordEnabled)"),
                 "auto-start receives real connection/switch values");
 
         // 8. 来源推导集中一处。

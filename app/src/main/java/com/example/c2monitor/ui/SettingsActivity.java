@@ -404,7 +404,8 @@ public class SettingsActivity extends Activity {
     /** 阈值文案统一由 AutoRideLogic 常量生成，避免代码改了文案没改。 */
     private void bindRuleText() {
         ((android.widget.TextView) findViewById(R.id.tvRuleStart)).setText(getString(R.string.rule_start,
-                AutoRideLogic.AUTO_START_KMH, AutoRideLogic.AUTO_START_MS / 1000));
+                AutoRideLogic.AUTO_START_KMH, AutoRideLogic.AUTO_START_MS / 1000,
+                com.example.c2monitor.domain.RideStartBuffer.MAX_AGE_MS / 1000));
         ((android.widget.TextView) findViewById(R.id.tvRulePause)).setText(getString(R.string.rule_pause,
                 RideMath.PAUSE_KMH, RideMath.PAUSE_MS / 1000,
                 RideMath.RESUME_KMH, RideMath.RESUME_MS / 1000));

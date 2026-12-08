@@ -38,6 +38,9 @@ public class ProtocolCheck {
         check(f.speedKmh == 12.0, "speed = 0x30 / 4 = 12.0 km/h");
         check(f.pulseRaw == 0x18, "pulse raw = 24");
         check(p.parse(framed, 2000L) == null, "duplicate frame rejected");
+        p.reset();
+        check(!p.lastCrcValid() && p.lastHex() == null, "session reset clears parser freshness");
+        check(p.parse(framed, 2001L) != null, "same first frame is accepted after reconnect or finish");
 
         byte[] bad = framed.clone();
         bad[3] = (byte) 0xFF;

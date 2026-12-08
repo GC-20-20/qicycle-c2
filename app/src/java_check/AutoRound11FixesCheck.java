@@ -16,8 +16,8 @@ public class AutoRound11FixesCheck {
         String svc = src("app/src/main/java/com/example/c2monitor/service/RideRecorderService.java");
         String parser = src("app/src/main/java/com/example/c2monitor/C2FrameParser.java");
 
-        // 1. 自动开始只认 BLE：无新鲜 BLE 时按 0 计。
-        check(svc.contains("evaluateAutoStart(bleFresh ? lastSpeed : 0, now)"),
+        // 1. 自动开始只认 BLE：无新鲜 BLE 时清除确认。
+        check(svc.contains("if (!bleFresh) autoStart.reset();"),
                 "auto-start uses only fresh BLE speed");
 
         // 2. 断连结束允许自动暂停，但手动暂停仍受保护。

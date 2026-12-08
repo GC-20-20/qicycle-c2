@@ -36,11 +36,11 @@ public class BleOnlySpeedCheck {
                 "GPS position still used for away detection");
 
         // 4. BLE 失联时实时页速度归零，不残留旧值。
-        check(svc.contains("if (!bleFresh && System.currentTimeMillis() - lastFrameTime > 5000) {\n                        lastSpeed = 0; lastSource = \"NONE\";"),
+        check(svc.replaceAll("\\s+", " ").contains("if (!bleFresh && System.currentTimeMillis() - lastFrameTime > 5000) { lastSpeed = 0; lastSource = \"NONE\";"),
                 "stale BLE zeroes the displayed speed with a frame-time re-check");
 
         // 5. 自动开始只认 BLE。
-        check(svc.contains("evaluateAutoStart(bleFresh ? lastSpeed : 0, now)"),
+        check(svc.contains("evaluateAutoStart(f.speedKmh, elapsed)"),
                 "auto-start still BLE-only");
 
         System.out.println("ALL PASS");

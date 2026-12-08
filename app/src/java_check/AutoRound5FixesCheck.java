@@ -36,10 +36,10 @@ public class AutoRound5FixesCheck {
         // 5. 重连看门狗 + 重新扫描。
         check(svc.contains("connectTimeoutRunnable"), "connect attempt has a timeout watchdog");
         check(svc.contains("scheduleReconnect"), "reconnect is scheduled with retries");
-        check(svc.contains("reconnectAttempts"), "repeated failures tracked");
+        check(svc.contains("main.postDelayed(bleScanTimeout, SCAN_RENEW_MS)"), "continuous filtered scan is periodically renewed");
         check(svc.contains("startBle()"), "falls back to rescanning");
         check(svc.contains("log_connect_timeout"), "timeout is logged");
-        check(svc.contains("log_direct_failed") || svc.contains("st_rescan"), "rescan fallback is visible");
+        check(svc.contains("emitStatus(lstr(R.string.st_scanning))"), "scan retry reports its actual scanning state");
 
         System.out.println("ALL PASS");
     }

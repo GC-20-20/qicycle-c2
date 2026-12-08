@@ -20,8 +20,9 @@ public class FixRound3Check {
         String manifest = src("app/src/main/AndroidManifest.xml");
         String exporter = src("app/src/main/java/com/example/c2monitor/ui/RideExporter.java");
 
-        // 1. GPS：服务启动即定位；上报经纬度/就绪状态；实时页只显示定位点。
-        check(svc.contains("startGps(); // 服务启动即开始定位"), "GPS starts with service, not only on record");
+        // 1. GPS：发现车辆就预热，早于正式记录；无车待机不定位。
+        check(svc.contains("prepareForVehicle();") && svc.contains("refreshGpsDemand(false);"),
+                "GPS is prepared on vehicle discovery before recording confirmation");
         check(svc.contains("EXTRA_GPS_LAT") && svc.contains("EXTRA_GPS_LNG")
                 && svc.contains("EXTRA_GPS_READY"), "service reports coordinates and readiness");
         check(svc.contains("EXTRA_GPS_ACCURACY"), "service reports accuracy again for display");
