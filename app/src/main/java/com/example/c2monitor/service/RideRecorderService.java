@@ -112,6 +112,7 @@ public class RideRecorderService extends Service {
     private static final long GPS_MIN_MS = 1000;
     private static final long SCAN_RENEW_MS = 120_000;
     private static final long FIRST_FRAME_TIMEOUT_MS = 8000;
+    private static final long STATUS_STREAM_TIMEOUT_MS = 10_000;
     private static final String BLE_LOG = "C2RideTiming";
 
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -121,6 +122,11 @@ public class RideRecorderService extends Service {
     private BluetoothLeScanner scanner;
     private volatile BluetoothGatt gatt;
     private volatile BluetoothGatt connectAttemptGatt;
+    // Android 等待已绑定设备的长期请求；它还不是在途直连，不启动 GPS 或唤醒锁。
+    private BluetoothGatt standbyGatt;
+    private long standbyArmedElapsed;
+    private long lastStatusElapsed;
+    private boolean startupMovingLogged;
     private String targetAddress;
     private boolean scanning;
     private boolean bindScanning;        // 未绑定：扫描并把候选车广播给界面供用户选择
@@ -242,6 +248,7 @@ public class RideRecorderService extends Service {
                 if (!bleFresh && System.currentTimeMillis() - lastFrameTime > 5000) {
                     lastSpeed = 0; lastSource = "NONE";
                 }
+                if (!bleFresh && autoStart.isPending()) Log.i(BLE_LOG, "auto-start reset after frame gap");
                 if (!bleFresh) autoStart.reset();
             }
             if ((state == RecordingState.RECORDING || state == RecordingState.PAUSED) && deviceConnected) {
@@ -401,6 +408,7 @@ public class RideRecorderService extends Service {
         scanning = false;
         bindScanning = false;
         if (scanner != null) { try { scanner.stopScan(scanCb); } catch (Exception ignored) {} }
+        closeStandbyConnection();
         main.removeCallbacksAndMessages(null); // 停掉 1s 遥测循环与待执行的自动结束
         cancelConfirmNotification();
         stopGps();
@@ -533,6 +541,7 @@ public class RideRecorderService extends Service {
             int bluetoothState = intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR);
             if (bluetoothState == BluetoothAdapter.STATE_OFF) {
                 scanning = false; bindScanning = false; scanner = null;
+                closeStandbyConnection();
                 main.removeCallbacks(bleScanTimeout);
                 main.removeCallbacks(reconnectRunnable);
                 if (gatt != null) gattCb.onConnectionStateChange(gatt, BluetoothGatt.GATT_FAILURE,
@@ -568,6 +577,7 @@ public class RideRecorderService extends Service {
             return; // 由 STATE_ON 广播恢复，关闭蓝牙期间不反复轮询
 
         }
+        armStandbyConnection(a);
         if (scanner != null) { try { scanner.stopScan(scanCb); } catch (Exception ignored) {} }
         scanning = true;
         bindScanning = false;
@@ -593,6 +603,51 @@ public class RideRecorderService extends Service {
         Log.i(BLE_LOG, "bound scan armed");
         // 较早续订，避免长时间注册被系统降级；不插入无扫描等待窗口。
         main.postDelayed(bleScanTimeout, SCAN_RENEW_MS);
+    }
+
+    private void armStandbyConnection(BluetoothAdapter adapter) {
+        if (standbyGatt != null || gatt != null || targetAddress == null || pendingBindAddress != null) return;
+        try {
+            BluetoothDevice device = adapter.getRemoteDevice(targetAddress);
+            standbyGatt = device.connectGatt(this, true, gattCb, BluetoothDevice.TRANSPORT_LE);
+            if (standbyGatt != null) {
+                standbyArmedElapsed = SystemClock.elapsedRealtime();
+                Log.i(BLE_LOG, "standby autoConnect armed");
+            }
+        } catch (SecurityException | IllegalStateException | IllegalArgumentException e) {
+            Log.w(BLE_LOG, "standby autoConnect registration failed: " + e.getClass().getSimpleName());
+        }
+    }
+
+    private void closeStandbyConnection() {
+        BluetoothGatt waiting = standbyGatt;
+        standbyGatt = null;
+        if (waiting != null) {
+            try { waiting.disconnect(); } catch (RuntimeException ignored) {}
+            try { waiting.close(); } catch (RuntimeException ignored) {}
+        }
+    }
+
+    private boolean promoteStandbyConnection(BluetoothGatt g, int status, int newState) {
+        if (newState == BluetoothProfile.STATE_CONNECTED && status == BluetoothGatt.GATT_SUCCESS) {
+            standbyGatt = null; // 交接给活动连接，不能再通过待机引用关闭它
+            scanning = false;
+            main.removeCallbacks(bleScanTimeout);
+            if (scanner != null) { try { scanner.stopScan(scanCb); } catch (Exception ignored) {} }
+            resetConnectionTelemetry();
+            gatt = g;
+            connectAttemptGatt = g;
+            Log.i(BLE_LOG, "standby autoConnect linked waitMs=" + (SystemClock.elapsedRealtime() - standbyArmedElapsed));
+            updateRecordingWakeLock();
+            return true;
+        }
+        if (newState == BluetoothProfile.STATE_DISCONNECTED || status != BluetoothGatt.GATT_SUCCESS) {
+            Log.w(BLE_LOG, "standby autoConnect ended status=" + status);
+            closeStandbyConnection();
+            if (!scanning) scheduleReconnect(3000);
+            // 已在扫描则保留这条发现路径，下次续订再补待机请求。
+        }
+        return false;
     }
 
     private void onBleScanTimeout() {
@@ -627,7 +682,7 @@ public class RideRecorderService extends Service {
                 return; // 等待系统蓝牙开启事件
             }
             targetAddress = com.example.c2monitor.data.DeviceBinding.getAddress(RideRecorderService.this);
-            startBle(); // 只在看到车辆广播后连接，不在整夜无车时反复创建 GATT 客户端
+            startBle(); // 待机连接仅挂起一次；快速直连仍由车辆广播触发
         }
     };
 
@@ -824,6 +879,8 @@ public class RideRecorderService extends Service {
             finishRecording("MANUAL"); // 用户主动解绑，记为手动结束
         }
         com.example.c2monitor.data.DeviceBinding.unbind(this);
+        closeStandbyConnection();
+        main.removeCallbacks(statusStreamWatchdog);
         main.removeCallbacks(reconnectRunnable);
         main.removeCallbacks(connectTimeoutRunnable);
         main.removeCallbacks(bindScanTimeout);
@@ -874,6 +931,7 @@ public class RideRecorderService extends Service {
         if (attempt != gatt) return;
         Log.w(BLE_LOG, reason + " attemptMs=" + (SystemClock.elapsedRealtime() - connectStartedElapsed));
         main.removeCallbacks(connectTimeoutRunnable);
+        main.removeCallbacks(statusStreamWatchdog);
         gatt = null;
         connectAttemptGatt = null;
         if (attempt != null) {
@@ -884,8 +942,13 @@ public class RideRecorderService extends Service {
             onBindConfirmTimeout();
             return;
         }
+        boolean wasConnected = deviceConnected;
         deviceConnected = false;
         lastFrameTime = 0;
+        if (wasConnected) {
+            emitConnection();
+            emitStatus(lstr(R.string.st_disconnected));
+        }
         if (RideMath.stateAllowsTick(state.name()) && disconnectedSinceMs <= 0) {
             disconnectedSinceMs = System.currentTimeMillis();
         }
@@ -894,17 +957,23 @@ public class RideRecorderService extends Service {
         scheduleReconnect(3000);
     }
 
-    private void connect(BluetoothDevice device) {
+    private void resetConnectionTelemetry() {
         parser.reset();
         startupBuffer.clear();
+        startupMovingLogged = false;
         autoStart.reset();
         lastFrameTime = 0; lastSpeed = 0; lastSource = "NONE";
+        connectStartedElapsed = SystemClock.elapsedRealtime();
+        linkReadyElapsed = -1;
+    }
+
+    private void connect(BluetoothDevice device) {
+        closeStandbyConnection(); // scan fast path wins before the pending link is delivered
+        resetConnectionTelemetry();
         emitStatus(lstr(R.string.st_connecting));
         main.removeCallbacks(reconnectRunnable); // 正在连接时不要再排重连
         // 新连接前先关掉旧的 GATT，避免遗留客户端和旧回调干扰。
         if (gatt != null) { try { gatt.close(); } catch (Exception ignored) {} gatt = null; }
-        connectStartedElapsed = SystemClock.elapsedRealtime();
-        linkReadyElapsed = -1;
         try {
             gatt = device.connectGatt(this, false, gattCb, BluetoothDevice.TRANSPORT_LE);
         } catch (SecurityException | IllegalStateException e) {
@@ -931,6 +1000,8 @@ public class RideRecorderService extends Service {
         }
 
         private void handleConnectionState(BluetoothGatt g, int status, int newState) {
+            boolean fromStandby = g == standbyGatt;
+            if (g == standbyGatt && !promoteStandbyConnection(g, status, newState)) return;
             // 旧 GATT 的回调不能影响当前这次连接。
             if (g != gatt) {
                 try { g.close(); } catch (Exception ignored) {}
@@ -949,6 +1020,7 @@ public class RideRecorderService extends Service {
                 emitStatus(lstr(R.string.st_connected_discover));
                 try {
                     if (!g.discoverServices()) retryBleAttempt(g, "service discovery not started");
+                    else if (fromStandby) prepareForVehicle();
                 } catch (SecurityException | IllegalStateException e) {
                     retryBleAttempt(g, "service discovery failed: " + e.getClass().getSimpleName());
                 }
@@ -965,6 +1037,7 @@ public class RideRecorderService extends Service {
                 emitStatus(lstr(R.string.st_disconnected));
                 emitLog(lstr(R.string.log_gatt_disconnected, status));
                 main.removeCallbacks(connectTimeoutRunnable);
+                main.removeCallbacks(statusStreamWatchdog);
                 try { g.close(); } catch (Exception ignored) {}
                 if (g == gatt) gatt = null;
                 clearIdlePreparation();
@@ -1028,6 +1101,16 @@ public class RideRecorderService extends Service {
         }
     }
 
+    private final Runnable statusStreamWatchdog = new Runnable() {
+        @Override public void run() {
+            BluetoothGatt active = gatt;
+            if (active == null || !deviceConnected) return;
+            long remaining = STATUS_STREAM_TIMEOUT_MS - (SystemClock.elapsedRealtime() - lastStatusElapsed);
+            if (remaining > 0) main.postDelayed(this, remaining);
+            else retryBleAttempt(active, "status stream timed out");
+        }
+    };
+
     private void onFirstStatusFrame(long elapsed) {
         connectAttemptGatt = null;
         main.removeCallbacks(connectTimeoutRunnable);
@@ -1035,6 +1118,8 @@ public class RideRecorderService extends Service {
         reconnecting = false;
         disconnectedSinceMs = 0;
         disconnectGraceUntilMs = 0;
+        main.removeCallbacks(statusStreamWatchdog);
+        main.postDelayed(statusStreamWatchdog, STATUS_STREAM_TIMEOUT_MS);
         Log.i(BLE_LOG, "first status frame connectMs=" + (elapsed - connectStartedElapsed)
                 + " linkMs=" + (elapsed - linkReadyElapsed));
         emitConnection();
@@ -1050,6 +1135,7 @@ public class RideRecorderService extends Service {
         C2StatusFrame f = parser.parseDecoded(decoded, now);
         boolean crcValid = parser.lastCrcValid();
         if (crcValid) lastFrameTime = now; // 复用 parser 的 CRC 结果，只算一次
+        if (crcValid) lastStatusElapsed = elapsed;
         if (f != null && connectAttemptGatt != null) onFirstStatusFrame(elapsed);
         // 帧处理和绑定超时均在主线程；首次有效 0x86 帧立即确认绑定。
         // 用 crcValid 而非 f != null，静止车重复帧也能确认。
@@ -1091,6 +1177,10 @@ public class RideRecorderService extends Service {
         }
         if (lastFrameTime <= 0 || now - lastFrameTime < 0 || now - lastFrameTime > 5000) return;
         if (lastSpeed > RideMath.PAUSE_KMH) {
+            if (!startupMovingLogged) {
+                startupMovingLogged = true;
+                Log.i(BLE_LOG, "startup first moving frame speedKmh=" + lastSpeed);
+            }
             gpsPreparationUntilElapsed = elapsed + BackgroundRecordingPolicy.GPS_ACQUISITION_MS;
         }
         boolean freshGps = lastGpsFixMs > 0 && now - lastGpsFixMs >= 0 && now - lastGpsFixMs <= 10_000;
@@ -1416,7 +1506,9 @@ public class RideRecorderService extends Service {
         boolean wasPending = autoStart.isPending();
         long heldMs = autoStart.observe(speedKmh, now);
         if (autoStart.isPending() && (!wasPending || heldMs == 0)) {
-            Log.i(BLE_LOG, "auto-start candidate");
+            Log.i(BLE_LOG, "auto-start candidate" + (wasPending ? " after frame gap" : ""));
+        } else if (wasPending && !autoStart.isPending()) {
+            Log.i(BLE_LOG, "auto-start reset below speed threshold");
         }
         if (AutoRideLogic.shouldAutoStart(speedKmh, heldMs, deviceConnected, autoRecordEnabled)) {
             Log.i(BLE_LOG, "auto-start confirmed heldMs=" + heldMs);
@@ -1479,6 +1571,7 @@ public class RideRecorderService extends Service {
         long startMs = startup.samples.isEmpty() ? now : startup.samples.get(0).timeMs;
         activeRideId = startup.samples.isEmpty() ? repo.startRide(now, rideOrigin)
                 : repo.startRideWithSamples(startMs, rideOrigin, startup.samples);
+        if ("AUTO".equals(rideOrigin) && activeRideId > 0) Log.i(BLE_LOG, "auto-start persisted");
         state = RecordingState.RECORDING;
         rideStartTime = startMs;
         elapsedMs = 0; movingMs = 0; tripKm = 0; speedSum = 0; speedSamples = 0;
@@ -1602,6 +1695,7 @@ public class RideRecorderService extends Service {
         lastTrackLat = null; lastTrackLng = null; // 清除旧轨迹点，避免下一段误用
         gpsPreparationUntilElapsed = 0;
         startupBuffer.clear();
+        startupMovingLogged = false;
         parser.reset();
         stopGps();
         resetRideMetrics(); // 通知和实时页不再显示上一段的里程/时长

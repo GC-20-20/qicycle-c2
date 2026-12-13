@@ -40,7 +40,14 @@ public class RideStartBufferCheck {
         check(buffer.drain(1500).samples.size() == 1, "BLE and timer callbacks cannot duplicate a one-second row");
         buffer.add(row(0, 5));
         buffer.add(row(6000, 12));
-        check(buffer.drain(7000).samples.size() == 1, "telemetry gap cannot bridge disconnected travel");
+        buffer.add(row(8000, 12));
+        Batch interrupted = buffer.drain(9000);
+        check(interrupted.samples.size() == 3, "short notification stall on the same link keeps earlier real samples");
+        check(interrupted.movingMs == 2000 && Math.abs(interrupted.distanceKm - 24.0 / 3600) < 1e-10,
+                "six seconds without data do not add moving time or distance");
+        buffer.add(row(0, 5));
+        buffer.add(row(15_000, 12));
+        check(buffer.drain(16_000).samples.size() == 1, "long silent gap starts a new departure");
         buffer.add(row(0, 5));
         for (int i = 1; i <= 15; i++) buffer.add(row(i * 1000, 0));
         check(buffer.drain(16_000).samples.isEmpty(), "fifteen seconds stopped clears an unconfirmed departure");

@@ -50,7 +50,7 @@ public final class RideStartBuffer {
                 distance += RideMath.distanceDeltaKm(row.speedKmh, dt);
                 max = Math.max(max, row.speedKmh);
                 if (row.moving()) {
-                    moving += dt;
+                    if (dt > 0 && dt <= 5000) moving += dt; // 无实测数据的空档不计入移动时长
                     sum += row.speedKmh;
                     count++;
                 }
@@ -68,7 +68,7 @@ public final class RideStartBuffer {
         Sample last = rows.peekLast();
         if (last != null) {
             if (row.elapsedMs < last.elapsedMs || row.timeMs <= last.timeMs
-                    || row.timeMs - last.timeMs > 5000 || row.elapsedMs - last.elapsedMs > 5000
+                    || row.elapsedMs - last.elapsedMs >= RideMath.PAUSE_MS
                     || Math.abs((row.timeMs - last.timeMs) - (row.elapsedMs - last.elapsedMs)) > 1000) clear();
             else if (row.elapsedMs - last.elapsedMs < 1000) return; // 最多 1Hz
         }
