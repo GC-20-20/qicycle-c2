@@ -117,7 +117,7 @@
 
         <TextView android:text="@string/settings_about" android:textAppearance="@style/TextAppearance.C2Monitor.TitleSection"
             android:layout_marginTop="@dimen/space_6" android:layout_width="wrap_content" android:layout_height="wrap_content" />
-        <TextView android:text="@string/settings_about_text" android:textAppearance="@style/TextAppearance.C2Monitor.BodyCompact"
+        <TextView android:id="@+id/tvAboutVersion" android:textAppearance="@style/TextAppearance.C2Monitor.BodyCompact"
             android:layout_marginTop="@dimen/space_2" android:layout_width="match_parent" android:layout_height="wrap_content" />
     </LinearLayout>
 </ScrollView>

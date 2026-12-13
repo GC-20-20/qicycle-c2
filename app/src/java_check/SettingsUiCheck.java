@@ -35,11 +35,15 @@ public class SettingsUiCheck {
                 "threshold rows have ids for runtime binding");
         check(settings.contains("AutoRideLogic.AUTO_START_KMH") && settings.contains("AutoRideLogic.AUTO_STOP_MS"),
                 "threshold text generated from AutoRideLogic constants");
-        String strings = new String(java.nio.file.Files.readAllBytes(
-                java.nio.file.Paths.get("app/src/main/res/values/strings.xml")),
-                java.nio.charset.StandardCharsets.UTF_8);
-        check(strings.contains("1.0-beta") && strings.contains("settings_about_text"),
-                "beta version shown via localized string resource");
+        String strings = src("app/src/main/res/values/strings.xml");
+        String english = src("app/src/main/res/values-en/strings.xml");
+        check(xml.contains("tvAboutVersion")
+                        && strings.contains("name=\"settings_about_text\">版本 %1$s")
+                        && english.contains("name=\"settings_about_text\">Version %1$s")
+                        && settings.contains("getString(R.string.settings_about_text, BuildConfig.VERSION_NAME)"),
+                "about shows the APK version in both languages");
+        check(settings.contains("exportData(pendingExportOptions, data.getData(), BuildConfig.VERSION_NAME)"),
+                "backup metadata uses the same APK version");
         check(settings.contains("isAutoRecordEnabled") && settings.contains("setAutoRecordEnabled"),
                 "settings reads and writes auto-record toggle");
         check(repo.contains("isAutoRecordEnabled"), "toggle persisted via repository");

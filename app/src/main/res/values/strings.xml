@@ -113,7 +113,7 @@
     <string name="settings_debug">调试功能</string>
     <string name="settings_debug_desc">开启后显示模拟数据、示例骑行等调试入口；默认关闭</string>
     <string name="settings_about">关于</string>
-    <string name="settings_about_text">版本 1.0-beta（测试版）</string>
+    <string name="settings_about_text">版本 %1$s</string>
     <string name="rule_start">自动开始：BLE 速度 ≥ %1$.0f km/h 持续 %2$d 秒，仅 BLE，不 GPS 兜底；确认后保留最近 %3$d 秒内已采集的起步数据</string>
     <string name="rule_pause">自动暂停 / 恢复：≤ %1$.1f km/h 持续 %2$d 秒暂停；&gt; %3$.0f km/h 持续 %4$d 秒恢复</string>
     <string name="rule_stop">自动结束：停稳 ≤ %1$.0f km/h 持续 %2$d 分钟，先通知，%3$d 秒无操作后结束</string>

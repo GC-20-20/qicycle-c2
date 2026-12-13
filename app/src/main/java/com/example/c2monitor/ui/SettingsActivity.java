@@ -9,6 +9,7 @@ import android.widget.Button;
 import android.widget.CompoundButton;
 import android.widget.Switch;
 
+import com.example.c2monitor.BuildConfig;
 import com.example.c2monitor.R;
 import com.example.c2monitor.backup.BackupImporter;
 import com.example.c2monitor.data.RideRepository;
@@ -37,6 +38,8 @@ public class SettingsActivity extends Activity {
         setContentView(R.layout.activity_settings);
         applySafeAreaInsets();
         setTitle(getString(R.string.settings_title));
+        android.widget.TextView aboutVersion = findViewById(R.id.tvAboutVersion);
+        aboutVersion.setText(getString(R.string.settings_about_text, BuildConfig.VERSION_NAME));
         findViewById(R.id.btnSettingsBack).setOnClickListener(v -> finish());
         repo = new RideRepository(this);
         originalLanguage = LocaleManager.getChoice(this);
@@ -313,7 +316,7 @@ public class SettingsActivity extends Activity {
         super.onActivityResult(requestCode, resultCode, data);
         if (resultCode != RESULT_OK || data == null || data.getData() == null) return;
         if (requestCode == REQUEST_BACKUP_WRITE && pendingExportOptions != null) {
-            backupManager.exportData(pendingExportOptions, data.getData(), "1.0-beta");
+            backupManager.exportData(pendingExportOptions, data.getData(), BuildConfig.VERSION_NAME);
             pendingExportOptions = null;
         } else if (requestCode == REQUEST_BACKUP_READ) {
             backupManager.inspect(data.getData());
